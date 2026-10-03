@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orbit-propagation"
+version = "0.1.0"
+description = "Orbital propagation and analysis library"
+authors = [{name = "Vladislav Volkovitskii"}]
+requires-python = ">=3.8"
+dependencies = [
+    "numpy>=1.20.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=6.0.0",
+]
+
+[tool.setuptools]
+packages = ["orbit"]
+package-dir = {"" = "src"}
