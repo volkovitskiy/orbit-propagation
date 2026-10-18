@@ -41,6 +41,29 @@ steps = time_steps(T, step=constants.step)
 results = propagate(steps)
 ```
 
+Each result contains `time`, the three anomalies, `distance` in meters,
+`speed` in m/s, and the 3D vectors `r_eci` (meters) and `v_eci` (m/s).
+Times are elapsed seconds from the initial position. All angles are radians.
+
+To start at a different position or change the orbit orientation:
+
+```python
+import numpy as np
+
+results = propagate(
+    [0, 60, 120],
+    initial_true_anomaly=np.radians(90),
+    inc=np.radians(45),
+    raan=np.radians(30),
+    argp=np.radians(60),
+)
+print(results[0]["r_eci"])
+print(results[0]["v_eci"])
+```
+
+The defaults for these angles are defined in `constants.py`; `f0` is the
+initial true anomaly. The propagation uses an elliptical two-body orbit.
+
 ### Run Tests
 
 ```bash

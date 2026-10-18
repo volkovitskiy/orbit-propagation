@@ -1,5 +1,12 @@
+import numpy as np
+
 # Orbital mechanics constants
 a = 25000 * 10**3  # Semi-major axis (meters)
 e = 0.625  # Eccentricity
 mu = 3986 * 10**11  # Earth's standard gravitational parameter (m^3/s^2)
 step = 60  # Time step (seconds)
+earth_radius = 6378 * 10**3
+f0 = np.radians(0)  # radians
+inc = np.radians(45)  # inclination
+raan = np.radians(30)  # right ascension of ascending node
+argp = np.radians(60)  # argument of periapse

@@ -1,9 +1,14 @@
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from orbit import propagate
+from orbit.anomalies import eccentric_anomaly
+from orbit.orbit import period
 
 
 def test_propagate_returns_one_result_per_time_step():
@@ -15,3 +20,133 @@ def test_propagate_returns_one_result_per_time_step():
     assert all(result["time"] == step for result, step in zip(results, steps))
     assert all("mean_anomaly" in result for result in results)
     assert all("distance" in result for result in results)
+
+
+def test_initial_position_and_forward_motion_on_circular_orbit():
+    a = 7_000_000.0
+    mu = 3.986004418e14
+    results = propagate(
+        [0, period(a, mu) / 4],
+        a_value=a,
+        e_value=0,
+        mu_value=mu,
+        initial_true_anomaly=np.pi / 2,
+        inc=0,
+        raan=0,
+        argp=0,
+    )
+    velocity = np.sqrt(mu / a)
+    np.testing.assert_allclose(results[0]["r_eci"], [0, a, 0], atol=1e-7)
+    np.testing.assert_allclose(results[0]["v_eci"], [-velocity, 0, 0], atol=1e-9)
+    np.testing.assert_allclose(results[1]["r_eci"], [-a, 0, 0], atol=1e-7)
+
+
+def test_elliptical_orbit_preserves_energy_and_angular_momentum():
+    a, e, mu = 9_000_000.0, 0.3, 3.986004418e14
+    f0 = 0.7
+    T = period(a, mu)
+    results = propagate(
+        [0, T / 4, T / 2, T],
+        a_value=a,
+        e_value=e,
+        mu_value=mu,
+        initial_true_anomaly=f0,
+        inc=0.8,
+        raan=0.4,
+        argp=1.1,
+    )
+    assert results[0]["true_anomaly"] == pytest.approx(f0)
+    for result in results:
+        r, v = result["r_eci"], result["v_eci"]
+        assert np.linalg.norm(r) == pytest.approx(result["distance"])
+        assert np.linalg.norm(v) == pytest.approx(result["speed"])
+        energy = np.dot(v, v) / 2 - mu / np.linalg.norm(r)
+        assert energy == pytest.approx(-mu / (2 * a))
+        assert np.linalg.norm(np.cross(r, v)) == pytest.approx(
+            np.sqrt(mu * a * (1 - e**2))
+        )
+    np.testing.assert_allclose(results[-1]["r_eci"], results[0]["r_eci"], atol=1e-7)
+    # The returned velocity must agree with how position changes with time.
+    before, after = propagate(
+        [-0.01, 0.01],
+        a_value=a,
+        e_value=e,
+        mu_value=mu,
+        initial_true_anomaly=f0,
+        inc=0.8,
+        raan=0.4,
+        argp=1.1,
+    )
+    numerical_velocity = (after["r_eci"] - before["r_eci"]) / 0.02
+    np.testing.assert_allclose(
+        numerical_velocity, results[0]["v_eci"], rtol=1e-8, atol=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    "inc, raan, argp",
+    [(0.8, 0.4, 1.1), (2.2, 5.4, 4.3)],
+)
+def test_orbital_elements_recovered_from_eci_vectors(inc, raan, argp):
+    # Use eccentric, inclined orbits so all classical elements are defined.
+    a, e, mu = 9_000_000.0, 0.3, 3.986004418e14
+    T = period(a, mu)
+    results = propagate(
+        [-T / 4, 0, T / 4, T / 2, T, 2.3 * T],
+        a_value=a,
+        e_value=e,
+        mu_value=mu,
+        initial_true_anomaly=0.7,
+        inc=inc,
+        raan=raan,
+        argp=argp,
+    )
+
+    for result in results:
+        r, v = result["r_eci"], result["v_eci"]
+        radius = np.linalg.norm(r)
+
+        # Recover the orbit geometry directly from position and velocity.
+        h = np.cross(r, v)  # Angular momentum, normal to the orbital plane.
+        h_unit = h / np.linalg.norm(h)
+        node = np.cross([0, 0, 1], h)  # Points toward the ascending node.
+        e_vector = np.cross(v, h) / mu - r / radius  # Points toward periapsis.
+
+        recovered_a = 1 / (2 / radius - np.dot(v, v) / mu)
+        recovered_e = np.linalg.norm(e_vector)
+        recovered_inc = np.arctan2(np.linalg.norm(h[:2]), h[2])
+        recovered_raan = np.arctan2(node[1], node[0])
+        # atan2 uses both sine and cosine to identify the correct quadrant.
+        recovered_argp = np.arctan2(
+            np.dot(np.cross(node, e_vector), h_unit), np.dot(node, e_vector)
+        )
+        recovered_f = np.arctan2(
+            np.dot(np.cross(e_vector, r), h_unit), np.dot(e_vector, r)
+        )
+
+        assert recovered_a == pytest.approx(a, rel=1e-12)
+        assert recovered_e == pytest.approx(e, abs=1e-12)
+        assert recovered_inc == pytest.approx(inc, abs=1e-12)
+        for recovered, expected in [
+            (recovered_raan, raan),
+            (recovered_argp, argp),
+            (recovered_f, result["true_anomaly"]),
+        ]:
+            # Angles differing by a full revolution describe the same direction.
+            difference = (recovered - expected + np.pi) % (2 * np.pi) - np.pi
+            assert difference == pytest.approx(0, abs=1e-12)
+
+
+@pytest.mark.parametrize("M", [-0.1, 0, 0.001, 3, 20 * np.pi + 0.1])
+def test_kepler_solver_at_high_eccentricity(M):
+    e = 0.99
+    E = eccentric_anomaly(M, e=e)
+    assert E - e * np.sin(E) == pytest.approx(M % (2 * np.pi), abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    "a, e, mu", [(0, 0.1, 1), (1, 1, 1), (1, -0.1, 1), (1, 0.1, 0)]
+)
+def test_invalid_orbit_is_rejected(a, e, mu):
+    with pytest.raises(ValueError):
+        propagate([0], a_value=a, e_value=e, mu_value=mu)
