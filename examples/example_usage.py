@@ -6,6 +6,8 @@ import sys
 from math import pi
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from orbit import propagate, period, time_steps, constants
@@ -15,7 +17,7 @@ T = period(constants.a)
 print(f"Orbital period: {T:.2f} seconds ({T/3600:.2f} hours)")
 
 # Generate time steps for propagation
-steps = time_steps(T, step=constants.step)
+steps = [0] + time_steps(T, step=constants.step)
 print(f"Number of time steps: {len(steps)}")
 
 # Propagate orbit
@@ -36,3 +38,27 @@ print("First velocity (m/s):", results[0]["v_eci"])
 # For example, pi / 2 radians is 90 degrees.
 initial_state = propagate([0], initial_true_anomaly=pi / 2)[0]
 print("\nPosition when starting at 90 degrees (meters):", initial_state["r_eci"])
+
+# Collect the positions in kilometers for the plot.
+x = []
+y = []
+z = []
+
+for result in results:
+    position = result["r_eci"]
+    x.append(position[0] / 1000)
+    y.append(position[1] / 1000)
+    z.append(position[2] / 1000)
+
+fig = plt.figure()
+ax = fig.add_subplot(111, projection="3d")
+ax.plot(x, y, z, label="Orbit")
+ax.scatter(0, 0, 0, color="blue", label="Earth center")
+
+ax.set_xlabel("X (km)")
+ax.set_ylabel("Y (km)")
+ax.set_zlabel("Z (km)")
+ax.set_title("Orbit in the ECI frame")
+ax.set_aspect("equal")
+ax.legend()
+plt.show()
