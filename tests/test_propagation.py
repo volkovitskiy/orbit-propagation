@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import propagate
+from orbit import propagate_kepl, propagate_rk4
 from orbit.anomalies import eccentric_anomaly
 from orbit.orbit import period
 
@@ -14,7 +14,7 @@ from orbit.orbit import period
 def test_propagate_returns_one_result_per_time_step():
     steps = [60, 120]
 
-    results = propagate(steps)
+    results = propagate_kepl(steps)
 
     assert len(results) == 2
     assert all(result["time"] == step for result, step in zip(results, steps))
@@ -25,7 +25,7 @@ def test_propagate_returns_one_result_per_time_step():
 def test_initial_position_and_forward_motion_on_circular_orbit():
     a = 7_000_000.0
     mu = 3.986004418e14
-    results = propagate(
+    results = propagate_kepl(
         [0, period(a, mu) / 4],
         a_value=a,
         e_value=0,
@@ -45,7 +45,7 @@ def test_elliptical_orbit_preserves_energy_and_angular_momentum():
     a, e, mu = 9_000_000.0, 0.3, 3.986004418e14
     f0 = 0.7
     T = period(a, mu)
-    results = propagate(
+    results = propagate_kepl(
         [0, T / 4, T / 2, T],
         a_value=a,
         e_value=e,
@@ -67,7 +67,7 @@ def test_elliptical_orbit_preserves_energy_and_angular_momentum():
         )
     np.testing.assert_allclose(results[-1]["r_eci"], results[0]["r_eci"], atol=1e-7)
     # The returned velocity must agree with how position changes with time.
-    before, after = propagate(
+    before, after = propagate_kepl(
         [-0.01, 0.01],
         a_value=a,
         e_value=e,
@@ -91,7 +91,7 @@ def test_orbital_elements_recovered_from_eci_vectors(inc, raan, argp):
     # Use eccentric, inclined orbits so all classical elements are defined.
     a, e, mu = 9_000_000.0, 0.3, 3.986004418e14
     T = period(a, mu)
-    results = propagate(
+    results = propagate_kepl(
         [-T / 4, 0, T / 4, T / 2, T, 2.3 * T],
         a_value=a,
         e_value=e,
@@ -149,4 +149,31 @@ def test_kepler_solver_at_high_eccentricity(M):
 )
 def test_invalid_orbit_is_rejected(a, e, mu):
     with pytest.raises(ValueError):
-        propagate([0], a_value=a, e_value=e, mu_value=mu)
+        propagate_kepl([0], a_value=a, e_value=e, mu_value=mu)
+
+
+def test_rk4_matches_kepler_and_improves_with_smaller_steps():
+    # A custom mu also checks that both the initial state and ODE use it.
+    parameters = dict(
+        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
+        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+    )
+    T = period(parameters["a_value"], parameters["mu_value"])
+    errors = []
+    for count in [600, 1200]:
+        times = np.linspace(0, T, count + 1)
+        numerical = propagate_rk4(times, **parameters)
+        kepler = propagate_kepl(times, **parameters)
+        position_errors = []
+        for actual, expected in zip(numerical, kepler):
+            position_errors.append(np.linalg.norm(actual["r_eci"] - expected["r_eci"]))
+            assert np.linalg.norm(actual["v_eci"] - expected["v_eci"]) < 0.01
+        errors.append(max(position_errors))
+    assert errors[1] < 1.0  # Less than one meter over a full orbit.
+    assert errors[1] < errors[0] / 10
+
+
+@pytest.mark.parametrize("times", [[-1], [10, 5], [float("nan")]])
+def test_rk4_rejects_invalid_times(times):
+    with pytest.raises(ValueError):
+        propagate_rk4(times)

@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import propagate, period, time_steps, constants
+from orbit import propagate_kepl, period, time_steps, constants
 
 # Calculate orbital period
 T = period(constants.a)
@@ -20,8 +20,8 @@ print(f"Orbital period: {T:.2f} seconds ({T/3600:.2f} hours)")
 steps = [0] + time_steps(T, step=constants.step)
 print(f"Number of time steps: {len(steps)}")
 
-# Propagate orbit
-results = propagate(steps)
+# propagate_kepl orbit
+results = propagate_kepl(steps)
 
 # Display results for first few time steps
 print("\nFirst 5 propagation results:")
@@ -36,7 +36,7 @@ print("First velocity (m/s):", results[0]["v_eci"])
 
 # To start somewhere other than periapsis, provide an initial angle in radians.
 # For example, pi / 2 radians is 90 degrees.
-initial_state = propagate([0], initial_true_anomaly=pi / 2)[0]
+initial_state = propagate_kepl([0], initial_true_anomaly=pi / 2)[0]
 print("\nPosition when starting at 90 degrees (meters):", initial_state["r_eci"])
 
 # Collect the positions in kilometers for the plot.

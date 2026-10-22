@@ -1,14 +1,17 @@
+import numpy as np
+
 from . import constants
+from .RK4 import rk4_step
 from .anomalies import (
     initial_mean_anomaly,
     mean_motion,
     eccentric_anomaly,
     true_anomaly,
 )
-from .orbit import distance, speed, PQW_to_ECI_transformation
+from .orbit import distance, speed, PQW_to_ECI_transformation, two_body_ode
 
 
-def propagate(
+def propagate_kepl(
     time_values,
     a_value=constants.a,
     e_value=constants.e,
@@ -61,4 +64,49 @@ def propagate(
                 "v_eci": v_eci,
             }
         )
+    return results
+
+
+def propagate_rk4(
+    time_values,
+    a_value=constants.a,
+    e_value=constants.e,
+    mu_value=constants.mu,
+    initial_true_anomaly=constants.f0,
+    inc=constants.inc,
+    raan=constants.raan,
+    argp=constants.argp,
+):
+    """Propagate in ECI using one RK4 step per requested time interval.
+
+    Times must be nonnegative and increasing (repeated times are allowed).
+    Use small intervals for accuracy. Positions are meters, velocities m/s.
+    """
+    a, e, mu = a_value, e_value, mu_value
+    if a <= 0 or not (0 <= e < 1) or mu <= 0:
+        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+
+    r, v = PQW_to_ECI_transformation(
+        initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp
+    )
+    state = np.concatenate((r, v))
+
+    def derivatives(t, state):
+        return two_body_ode(t, state, mu=mu)
+
+    t = 0
+    results = []
+    for next_time in time_values:
+        if not np.isfinite(next_time) or next_time < t:
+            raise ValueError("Times must be finite, nonnegative, and increasing")
+        dt = next_time - t
+        state = rk4_step(derivatives, t, state, dt)
+        t = next_time
+        results.append({
+            "time": t,
+            "r_eci": state[:3].copy(),
+            "v_eci": state[3:].copy(),
+            "distance": np.linalg.norm(state[:3]),
+            "speed": np.linalg.norm(state[3:]),
+        })
     return results

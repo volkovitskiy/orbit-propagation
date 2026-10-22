@@ -29,7 +29,7 @@ pip install -r requirements.txt
 ### Quick Start
 
 ```python
-from orbit import propagate, period, time_steps, constants
+from orbit import propagate_kepl, period, time_steps, constants
 
 # Calculate orbital period
 T = period(constants.a)
@@ -37,8 +37,8 @@ T = period(constants.a)
 # Generate time steps
 steps = time_steps(T, step=constants.step)
 
-# Propagate orbit
-results = propagate(steps)
+# propagate_kepl orbit
+results = propagate_kepl(steps)
 ```
 
 Each result contains `time`, the three anomalies, `distance` in meters,
@@ -50,7 +50,7 @@ To start at a different position or change the orbit orientation:
 ```python
 import numpy as np
 
-results = propagate(
+results = propagate_kepl(
     [0, 60, 120],
     initial_true_anomaly=np.radians(90),
     inc=np.radians(45),
@@ -80,7 +80,7 @@ Default parameters (defined in `src/orbit/constants.py`):
 
 ## Key Functions
 
-- `propagate(time_values, a, e, mu)` - Propagate orbit over time
+- `propagate_kepl(time_values, a, e, mu)` - propagate_kepl orbit over time
 - `mean_anomaly(time, a, mu)` - Calculate mean anomaly
 - `eccentric_anomaly(mean_anomaly, e)` - Solve Kepler's equation
 - `true_anomaly(eccentric_anomaly, e)` - Calculate true anomaly

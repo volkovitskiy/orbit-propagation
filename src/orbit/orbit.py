@@ -43,3 +43,12 @@ def PQW_to_ECI_transformation(
     v_pqw = v_perifocal(true_anomaly_value, a=a, e=e, mu=mu)
     R = rotation_z(raan) @ rotation_x(inc) @ rotation_z(argp)
     return R @ r_pqw, R @ v_pqw
+
+
+def two_body_ode(t, state, mu=c.mu):
+    # state = [ rx, ry, rz, vx, vy, vz ]
+
+    r = state[:3]
+    acc = -mu * r / np.linalg.norm(r) ** 3
+
+    return np.array([state[3], state[4], state[5], acc[0], acc[1], acc[2]])
