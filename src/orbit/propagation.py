@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.integrate import solve_ivp
 
 from . import constants
 from .RK4 import rk4_step
@@ -64,6 +65,73 @@ def propagate_kepl(
                 "v_eci": v_eci,
             }
         )
+    return results
+
+
+def propagate_rk45(
+    time_values,
+    a_value=constants.a,
+    e_value=constants.e,
+    mu_value=constants.mu,
+    initial_true_anomaly=constants.f0,
+    inc=constants.inc,
+    raan=constants.raan,
+    argp=constants.argp,
+):
+    """Propagate in ECI with SciPy's adaptive RK45 solver.
+
+    Requested times must be finite, nonnegative, and strictly increasing.
+    These are output times; SciPy chooses its own internal integration steps.
+    Positions are meters and velocities are m/s.
+    """
+    a, e, mu = a_value, e_value, mu_value
+    if a <= 0 or not (0 <= e < 1) or mu <= 0:
+        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+
+    times = np.asarray(time_values, dtype=float)
+    if times.ndim != 1:
+        raise ValueError("Times must be a one-dimensional list")
+    if len(times) == 0:
+        return []
+    if (not np.all(np.isfinite(times)) or np.any(times < 0)
+            or np.any(np.diff(times) <= 0)):
+        raise ValueError("Times must be finite, nonnegative, and strictly increasing")
+
+    r, v = PQW_to_ECI_transformation(
+        initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp
+    )
+    state = np.concatenate((r, v))
+
+    def derivatives(t, state):
+        return two_body_ode(t, state, mu=mu)
+
+    # A request for just t=0 needs no integration.
+    if times[-1] == 0:
+        states = [state]
+    else:
+        solution = solve_ivp(
+            derivatives,
+            (0, times[-1]),
+            state,
+            method="RK45",
+            t_eval=times,
+            rtol=1e-10,
+            atol=1e-8,
+        )
+        if not solution.success:
+            raise RuntimeError(solution.message)
+        # SciPy stores one state per column; transpose to loop over states.
+        states = solution.y.T
+
+    results = []
+    for t, state in zip(times, states):
+        results.append({
+            "time": t,
+            "r_eci": state[:3].copy(),
+            "v_eci": state[3:].copy(),
+            "distance": np.linalg.norm(state[:3]),
+            "speed": np.linalg.norm(state[3:]),
+        })
     return results
 
 

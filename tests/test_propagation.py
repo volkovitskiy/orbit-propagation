@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import propagate_kepl, propagate_rk4
+from orbit import propagate_kepl, propagate_rk4, propagate_rk45
 from orbit.anomalies import eccentric_anomaly
 from orbit.orbit import period
 
@@ -177,3 +177,34 @@ def test_rk4_matches_kepler_and_improves_with_smaller_steps():
 def test_rk4_rejects_invalid_times(times):
     with pytest.raises(ValueError):
         propagate_rk4(times)
+
+
+def test_rk45_matches_kepler_at_sparse_output_times():
+    parameters = dict(
+        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
+        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+    )
+    T = period(parameters["a_value"], parameters["mu_value"])
+    # Large output intervals should still work with adaptive internal steps.
+    times = [0, T / 4, T / 2, T]
+    numerical = propagate_rk45(times, **parameters)
+    kepler = propagate_kepl(times, **parameters)
+    assert len(numerical) == len(times)
+    for actual, expected in zip(numerical, kepler):
+        assert actual["time"] == expected["time"]
+        assert np.linalg.norm(actual["r_eci"] - expected["r_eci"]) < 1.0
+        assert np.linalg.norm(actual["v_eci"] - expected["v_eci"]) < 0.001
+
+
+def test_rk45_empty_and_initial_time():
+    assert propagate_rk45([]) == []
+    actual = propagate_rk45([0])[0]
+    expected = propagate_kepl([0])[0]
+    np.testing.assert_allclose(actual["r_eci"], expected["r_eci"], atol=1e-7)
+    np.testing.assert_allclose(actual["v_eci"], expected["v_eci"], atol=1e-9)
+
+
+@pytest.mark.parametrize("times", [[-1], [10, 5], [0, 0], [float("nan")]])
+def test_rk45_rejects_invalid_times(times):
+    with pytest.raises(ValueError):
+        propagate_rk45(times)
