@@ -204,6 +204,39 @@ def test_rk45_empty_and_initial_time():
     np.testing.assert_allclose(actual["v_eci"], expected["v_eci"], atol=1e-9)
 
 
+def test_rk45_max_step_is_forwarded_and_keeps_accuracy(monkeypatch):
+    from orbit import propagation
+
+    original_solve_ivp = propagation.solve_ivp
+    received_options = {}
+
+    def check_max_step(*args, **kwargs):
+        received_options.update(kwargs)
+        return original_solve_ivp(*args, **kwargs)
+
+    monkeypatch.setattr(propagation, "solve_ivp", check_max_step)
+    parameters = dict(
+        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
+        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+    )
+    T = period(parameters["a_value"], parameters["mu_value"])
+    times = [0, T / 4, T]
+
+    numerical = propagate_rk45(times, max_step=30, **parameters)
+    kepler = propagate_kepl(times, **parameters)
+
+    assert received_options["max_step"] == 30
+    for actual, expected in zip(numerical, kepler):
+        assert np.linalg.norm(actual["r_eci"] - expected["r_eci"]) < 1.0
+        assert np.linalg.norm(actual["v_eci"] - expected["v_eci"]) < 0.001
+
+
+@pytest.mark.parametrize("max_step", [0, -1, float("nan")])
+def test_rk45_rejects_invalid_max_step(max_step):
+    with pytest.raises(ValueError, match="max_step"):
+        propagate_rk45([0], max_step=max_step)
+
+
 @pytest.mark.parametrize("times", [[-1], [10, 5], [0, 0], [float("nan")]])
 def test_rk45_rejects_invalid_times(times):
     with pytest.raises(ValueError):

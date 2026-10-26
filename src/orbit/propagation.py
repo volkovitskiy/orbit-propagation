@@ -77,6 +77,7 @@ def propagate_rk45(
     inc=constants.inc,
     raan=constants.raan,
     argp=constants.argp,
+    max_step=np.inf,
 ):
     """Propagate in ECI with SciPy's adaptive RK45 solver.
 
@@ -87,6 +88,8 @@ def propagate_rk45(
     a, e, mu = a_value, e_value, mu_value
     if a <= 0 or not (0 <= e < 1) or mu <= 0:
         raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+    if np.isnan(max_step) or max_step <= 0:
+        raise ValueError("max_step must be positive")
 
     times = np.asarray(time_values, dtype=float)
     if times.ndim != 1:
@@ -114,6 +117,7 @@ def propagate_rk45(
             (0, times[-1]),
             state,
             method="RK45",
+            max_step=max_step,
             t_eval=times,
             rtol=1e-10,
             atol=1e-8,

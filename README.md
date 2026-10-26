@@ -70,6 +70,29 @@ initial true anomaly. The propagation uses an elliptical two-body orbit.
 pytest tests/
 ```
 
+### Compare Propagation Methods
+
+Run the numerical comparison and plot the accumulated position and velocity
+errors over 100 orbits:
+
+```bash
+python examples/compare_propagation.py
+```
+
+The script compares RK4 and RK45 with the Keplerian propagator, using time
+steps of 10, 30, 60, and 120 seconds. You can change the orbit count and time
+steps near the top of `examples/compare_propagation.py`. Position error is the
+distance between the numerical and Keplerian position vectors, in meters;
+velocity error is the distance between their velocity vectors, in m/s. The
+plots show these errors at each time, so they can rise and fall as the orbit
+continues. The script saves `propagation_errors.png` in the current directory
+and also opens the plot.
+
+RK4 takes each listed time step directly. RK45 is adaptive and uses the listed
+step as a maximum; its internal steps can be smaller to satisfy its error
+tolerances. As a result, RK45 curves for different maximum steps can look
+similar when its tolerances already require smaller steps.
+
 ## Orbital Parameters
 
 Default parameters (defined in `src/orbit/constants.py`):
