@@ -106,6 +106,20 @@ step as a maximum; its internal steps can be smaller to satisfy its error
 tolerances. As a result, RK45 curves for different maximum steps can look
 similar when its tolerances already require smaller steps.
 
+### Plot J2 Validation
+
+```bash
+python examples/plot_j2_validation.py
+```
+
+This plots RAAN and argument of perigee from RK4 with J2 alongside their
+analytical average predictions over 100 orbits. It uses eccentric orbits with
+40-degree and 100-degree inclinations, similar to the J2 tests. You can edit
+the settings at the top of the script. The script prints the measured and
+predicted average drift rates and saves `j2_validation.png` in the current
+directory. Small oscillations around the analytical lines are expected because
+the formulas describe average drift.
+
 ## Orbital Parameters
 
 Default parameters (defined in `src/orbit/constants.py`):
