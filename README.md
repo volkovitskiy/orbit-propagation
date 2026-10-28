@@ -61,8 +61,21 @@ print(results[0]["r_eci"])
 print(results[0]["v_eci"])
 ```
 
+The numerical RK4 propagator can also include Earth's J2 gravity term. It is
+off by default, so existing calls keep the two-body model:
+
+```python
+from orbit import propagate_rk4
+
+results = propagate_rk4([0, 60, 120], include_j2=True)
+```
+
+`propagate_kepl` remains the analytical two-body solution and does not include
+J2. J2 calculations assume the ECI z-axis is aligned with Earth's rotation
+axis.
+
 The defaults for these angles are defined in `constants.py`; `f0` is the
-initial true anomaly. The propagation uses an elliptical two-body orbit.
+initial true anomaly. Kepler propagation uses an elliptical two-body orbit.
 
 ### Run Tests
 

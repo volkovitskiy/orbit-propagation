@@ -2,6 +2,7 @@ import numpy as np
 
 from .rotations import rotation_x, rotation_z
 from . import constants as c
+from .J2 import j2_acceleration
 
 
 def period(a=c.a, mu=c.mu):
@@ -45,10 +46,13 @@ def PQW_to_ECI_transformation(
     return R @ r_pqw, R @ v_pqw
 
 
-def two_body_ode(t, state, mu=c.mu):
-    # state = [ rx, ry, rz, vx, vy, vz ]
+def two_body_ode(t, state, mu=c.mu, include_j2=False):
+    """Return state derivatives, optionally including Earth's J2 gravity."""
+    # state = [rx, ry, rz, vx, vy, vz]
 
     r = state[:3]
     acc = -mu * r / np.linalg.norm(r) ** 3
+    if include_j2:
+        acc += j2_acceleration(r, mu=mu)
 
     return np.array([state[3], state[4], state[5], acc[0], acc[1], acc[2]])

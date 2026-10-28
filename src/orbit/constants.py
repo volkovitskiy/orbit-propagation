@@ -10,3 +10,4 @@ f0 = np.radians(0)  # radians
 inc = np.radians(63.4)  # inclination
 raan = np.radians(30)  # right ascension of ascending node
 argp = np.radians(270)  # argument of periapse
+J2 = 1.08263 * 10**-3

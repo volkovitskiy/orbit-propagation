@@ -148,11 +148,13 @@ def propagate_rk4(
     inc=constants.inc,
     raan=constants.raan,
     argp=constants.argp,
+    include_j2=False,
 ):
     """Propagate in ECI using one RK4 step per requested time interval.
 
     Times must be nonnegative and increasing (repeated times are allowed).
-    Use small intervals for accuracy. Positions are meters, velocities m/s.
+    Use small intervals for accuracy. Set include_j2=True to include Earth's
+    J2 perturbation. Positions are meters, velocities m/s.
     """
     a, e, mu = a_value, e_value, mu_value
     if a <= 0 or not (0 <= e < 1) or mu <= 0:
@@ -164,7 +166,7 @@ def propagate_rk4(
     state = np.concatenate((r, v))
 
     def derivatives(t, state):
-        return two_body_ode(t, state, mu=mu)
+        return two_body_ode(t, state, mu=mu, include_j2=include_j2)
 
     t = 0
     results = []
