@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -6,7 +7,43 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, eci_to_lat_lon, period, propagate_kepl
+from orbit import constants, eci_to_lat_lon, greenwich_angle, period, propagate_kepl
+
+
+@pytest.mark.parametrize(
+    "start_time, expected_degrees",
+    [
+        (datetime(2000, 1, 1, 12, tzinfo=timezone.utc), 280.46061837),
+        (datetime(1987, 4, 10, 0, tzinfo=timezone.utc), 197.693195),
+    ],
+)
+def test_greenwich_angle_matches_reference_values(start_time, expected_degrees):
+    # J2000 reference angle and Meeus's 1987 sidereal-time example.
+    assert np.degrees(greenwich_angle(start_time)) == pytest.approx(
+        expected_degrees, abs=0.0001
+    )
+
+
+def test_greenwich_angle_uses_the_same_instant_in_different_timezones():
+    utc_time = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
+    local_time = datetime(2026, 10, 31, 2, 0, tzinfo=timezone(timedelta(hours=2)))
+    assert greenwich_angle(local_time) == pytest.approx(greenwich_angle(utc_time))
+
+
+def test_greenwich_angle_rejects_time_without_timezone():
+    with pytest.raises(ValueError, match="timezone"):
+        greenwich_angle(datetime(2026, 10, 31))
+
+
+def test_greenwich_angle_wraps_and_sets_ground_track_longitude():
+    for year in [1987, 2000, 2026, 2050]:
+        angle = greenwich_angle(datetime(year, 1, 1, tzinfo=timezone.utc))
+        assert 0 <= angle < 2 * np.pi
+        # An ECI vector pointing along the Greenwich meridian has longitude zero.
+        position = 7_000_000 * np.array([np.cos(angle), np.sin(angle), 0])
+        latitude, longitude = eci_to_lat_lon(position, 0, angle)
+        assert latitude == pytest.approx(0, abs=1e-10)
+        assert longitude == pytest.approx(0, abs=1e-10)
 
 
 def test_initial_earth_angle_changes_longitude():

@@ -1,6 +1,7 @@
 """Plot satellite latitude and longitude on a world map."""
 
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -10,17 +11,19 @@ import cartopy.feature as cfeature
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, eci_to_lat_lon, period, propagate_rk45, time_steps
+from orbit import constants, eci_to_lat_lon, greenwich_angle, period, propagate_rk45, time_steps
 
 
 # Edit these settings to change the plot. Orbital elements are in constants.py.
 number_of_orbits = 3
 step = 60  # seconds
 include_j2 = True
-initial_earth_angle = np.radians(0)  # Greenwich angle at time zero
+start_time = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
 
 
 def main():
+    initial_earth_angle = greenwich_angle(start_time)
+    utc_start = start_time.astimezone(timezone.utc)
     total_time = number_of_orbits * period(constants.a, constants.mu)
     times = [0] + time_steps(total_time, step=step)
     results = propagate_rk45(times, include_j2=include_j2, max_step=step)
@@ -62,11 +65,16 @@ def main():
     ax.set_xlabel("Longitude (degrees, east positive)")
     ax.set_ylabel("Latitude (degrees, north positive)")
     model = "Two-body + J2" if include_j2 else "Two-body"
-    ax.set_title(f"{model} ground track - {number_of_orbits} orbits (RK45)")
+    ax.set_title(
+        f"{model} ground track - {number_of_orbits} orbits (RK45)\n"
+        f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC"
+    )
     ax.grid(True)
     ax.legend(loc="upper right")
     figure.tight_layout()
     figure.savefig("ground_track.png", dpi=150)
+    print(f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC")
+    print(f"Initial Greenwich angle: {np.degrees(initial_earth_angle):.4f} degrees")
     print(f"Plotted {len(times)} positions over {total_time / 3600:.2f} hours.")
     print("Saved ground_track.png")
     plt.show()

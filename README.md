@@ -135,7 +135,19 @@ This plots latitude against longitude on a world map with coastlines and
 country borders for three orbits using RK45 with J2.
 It saves `ground_track.png` in the current directory and opens the figure.
 Edit `number_of_orbits`, `step` (seconds), `include_j2`, and
-`initial_earth_angle` near the top of the script. Orbital elements come from
+`start_time` near the top of the script. The default start is
+October 31, 2026 at 00:00 UTC. Set it with a timezone-aware datetime:
+
+```python
+from datetime import datetime, timezone
+
+start_time = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
+```
+
+The script calculates Greenwich's starting angle from this date and displays
+the UTC start on the plot. The orbital elements describe the initial state
+at this time; changing the date does not retrieve a satellite's real orbit.
+Orbital elements come from
 `src/orbit/constants.py`. Lines break at the longitude boundary to avoid
 drawing across the plot when the satellite crosses 180 degrees.
 
@@ -151,12 +163,18 @@ caches them for later use, so that first run needs internet access.
 
 The conversion rotates ECI positions into the Earth-fixed frame using a
 constant Earth rotation rate, then calculates latitude and longitude on a
-spherical Earth. Longitude is positive eastward. `initial_earth_angle` is in
-radians and sets Greenwich's orientation at time zero; its default of zero
-aligns Greenwich with the ECI x-axis. This is an illustrative ground track
-using geocentric latitude
-and does not calculate a real-date Greenwich angle or model precession,
-nutation, or polar motion. See the [ESA frame transformation explanation](https://gssc.esa.int/navipedia/index.php?title=Transformation_between_Celestial_and_Terrestrial_Frames)
+spherical Earth. Longitude is positive eastward. The public helper
+`greenwich_angle(start_time)` returns the approximate Greenwich mean sidereal
+angle in radians using the [USNO sidereal-time formula](https://aa.usno.navy.mil/faq/GAST).
+It accepts timezone-aware datetimes and converts them to UTC; datetimes without
+a timezone are rejected. The example passes this angle to `eci_to_lat_lon`
+through its existing `initial_earth_angle` argument.
+
+This illustrative model uses UTC in place of UT1 and geocentric latitude.
+Interpret the orbit's ECI axes as the mean equator and equinox at the start
+date, held fixed during propagation. The conversion omits precession,
+nutation, and polar motion; it is not a precise conversion of arbitrary
+J2000 coordinates. See the [ESA frame transformation explanation](https://gssc.esa.int/navipedia/index.php?title=Transformation_between_Celestial_and_Terrestrial_Frames)
 for the full transformation.
 
 ## Orbital Parameters

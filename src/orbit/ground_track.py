@@ -1,7 +1,33 @@
+from datetime import datetime, timezone
+
 import numpy as np
 
 from . import constants
 from .rotations import rotation_z
+
+
+def greenwich_angle(start_time):
+    """Return approximate Greenwich mean sidereal angle in radians (0 to 2*pi).
+
+    start_time must be a timezone-aware datetime. UTC approximates UT1 here.
+    """
+    if start_time.utcoffset() is None:
+        raise ValueError("start_time must include a timezone")
+
+    utc_time = start_time.astimezone(timezone.utc)
+    midnight = utc_time.replace(hour=0, minute=0, second=0, microsecond=0)
+    reference_time = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
+    days = (midnight - reference_time).total_seconds() / 86400
+    hours = (utc_time - midnight).total_seconds() / 3600
+    centuries = (days + hours / 24) / 36525
+
+    # USNO approximate GMST formula, with UTC used in place of UT1:
+    # https://aa.usno.navy.mil/faq/GAST
+    sidereal_hours = (
+        6.697375 + 0.065709824279 * days + 1.0027379 * hours
+        + 0.0000258 * centuries**2
+    ) % 24
+    return np.radians(sidereal_hours * 15)
 
 
 def eci_to_lat_lon(position, time, initial_earth_angle=0):

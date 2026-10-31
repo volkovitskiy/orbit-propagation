@@ -3,7 +3,7 @@ from .propagation import propagate_kepl, propagate_rk4, propagate_rk45
 from .anomalies import mean_anomaly, eccentric_anomaly, true_anomaly
 from .orbit import distance, speed, period
 from .utils import time_steps
-from .ground_track import eci_to_lat_lon
+from .ground_track import eci_to_lat_lon, greenwich_angle
 
 __all__ = [
     "propagate_kepl",
@@ -17,4 +17,5 @@ __all__ = [
     "period",
     "time_steps",
     "eci_to_lat_lon",
+    "greenwich_angle",
 ]
