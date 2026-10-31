@@ -204,6 +204,35 @@ def test_rk45_empty_and_initial_time():
     np.testing.assert_allclose(actual["v_eci"], expected["v_eci"], atol=1e-9)
 
 
+@pytest.mark.parametrize("inc", [np.radians(40), np.radians(100)])
+def test_rk4_converges_to_rk45_with_j2(inc):
+    parameters = dict(
+        a_value=9_000_000.0, e_value=0.2, mu_value=2e14,
+        initial_true_anomaly=0.7, inc=inc, raan=0.4, argp=1.1,
+    )
+    T = period(parameters["a_value"], parameters["mu_value"])
+    errors = []
+    for steps_per_orbit in [600, 1200]:
+        times = np.linspace(0, 2 * T, 2 * steps_per_orbit + 1)
+        rk4 = propagate_rk4(times, include_j2=True, **parameters)
+        rk45 = propagate_rk45(
+            times, include_j2=True, max_step=T / 1200, **parameters
+        )
+        position_errors = []
+        for actual, expected in zip(rk4, rk45):
+            assert actual["time"] == expected["time"]
+            position_errors.append(np.linalg.norm(actual["r_eci"] - expected["r_eci"]))
+            assert np.linalg.norm(actual["v_eci"] - expected["v_eci"]) < 0.001
+        errors.append(max(position_errors))
+
+    assert errors[1] < 1.0  # Less than one meter over two orbits.
+    assert errors[1] < errors[0] / 10
+
+    # J2 must actually change the trajectory compared with two-body gravity.
+    two_body = propagate_rk45([2 * T], **parameters)[0]
+    assert np.linalg.norm(rk45[-1]["r_eci"] - two_body["r_eci"]) > 100
+
+
 def test_rk45_max_step_is_forwarded_and_keeps_accuracy(monkeypatch):
     from orbit import propagation
 

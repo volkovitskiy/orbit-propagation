@@ -61,14 +61,19 @@ print(results[0]["r_eci"])
 print(results[0]["v_eci"])
 ```
 
-The numerical RK4 propagator can also include Earth's J2 gravity term. It is
+The numerical RK4 and RK45 propagators can also include Earth's J2 gravity term. It is
 off by default, so existing calls keep the two-body model:
 
 ```python
-from orbit import propagate_rk4
+from orbit import propagate_rk4, propagate_rk45
 
 results = propagate_rk4([0, 60, 120], include_j2=True)
+results_rk45 = propagate_rk45([0, 60, 120], include_j2=True, max_step=60)
 ```
+
+Both methods use the same J2 acceleration. RK4 takes one step between output
+times, while RK45 chooses its own steps, limited by `max_step`. To compare
+their numerical accuracy with J2, enable J2 in both methods.
 
 `propagate_kepl` remains the analytical two-body solution and does not include
 J2. J2 calculations assume the ECI z-axis is aligned with Earth's rotation

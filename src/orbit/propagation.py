@@ -78,11 +78,13 @@ def propagate_rk45(
     raan=constants.raan,
     argp=constants.argp,
     max_step=np.inf,
+    include_j2=False,
 ):
     """Propagate in ECI with SciPy's adaptive RK45 solver.
 
     Requested times must be finite, nonnegative, and strictly increasing.
     These are output times; SciPy chooses its own internal integration steps.
+    Set include_j2=True to include Earth's J2 perturbation.
     Positions are meters and velocities are m/s.
     """
     a, e, mu = a_value, e_value, mu_value
@@ -106,7 +108,7 @@ def propagate_rk45(
     state = np.concatenate((r, v))
 
     def derivatives(t, state):
-        return two_body_ode(t, state, mu=mu)
+        return two_body_ode(t, state, mu=mu, include_j2=include_j2)
 
     # A request for just t=0 needs no integration.
     if times[-1] == 0:
