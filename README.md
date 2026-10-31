@@ -125,6 +125,40 @@ predicted average drift rates and saves `j2_validation.png` in the current
 directory. Small oscillations around the analytical lines are expected because
 the formulas describe average drift.
 
+### Plot the Ground Track
+
+```bash
+python examples/plot_ground_track.py
+```
+
+This plots latitude against longitude on a world map with coastlines and
+country borders for three orbits using RK45 with J2.
+It saves `ground_track.png` in the current directory and opens the figure.
+Edit `number_of_orbits`, `step` (seconds), `include_j2`, and
+`initial_earth_angle` near the top of the script. Orbital elements come from
+`src/orbit/constants.py`. Lines break at the longitude boundary to avoid
+drawing across the plot when the satellite crosses 180 degrees.
+
+The map uses Cartopy, included in `requirements.txt`. Install it into the
+same Python environment you use to run the script:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+On the first run, Cartopy downloads small Natural Earth map datasets and
+caches them for later use, so that first run needs internet access.
+
+The conversion rotates ECI positions into the Earth-fixed frame using a
+constant Earth rotation rate, then calculates latitude and longitude on a
+spherical Earth. Longitude is positive eastward. `initial_earth_angle` is in
+radians and sets Greenwich's orientation at time zero; its default of zero
+aligns Greenwich with the ECI x-axis. This is an illustrative ground track
+using geocentric latitude
+and does not calculate a real-date Greenwich angle or model precession,
+nutation, or polar motion. See the [ESA frame transformation explanation](https://gssc.esa.int/navipedia/index.php?title=Transformation_between_Celestial_and_Terrestrial_Frames)
+for the full transformation.
+
 ## Orbital Parameters
 
 Default parameters (defined in `src/orbit/constants.py`):
