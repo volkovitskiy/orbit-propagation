@@ -1,142 +1,152 @@
 # Orbit Propagation
 
-A Python library for orbital propagation and analysis using Kepler's equations and the vis-viva equation.
+A beginner-friendly Python project for elliptical Earth orbits. It includes
+analytical Kepler propagation, numerical RK4 and RK45 propagation, optional
+J2 gravity, accuracy comparisons, and ground tracks on a world map.
 
-## Project Structure
+## Setup
 
-```
-orbit_propagation/
-├── src/orbit/              # Main package
-│   ├── constants.py        # Orbital parameters
-│   ├── propagation.py      # Core propagation logic
-│   ├── anomalies.py        # Mean/eccentric/true anomaly calculations
-│   ├── orbit.py            # Orbital mechanics (distance, speed)
-│   └── utils.py            # Utility functions
-├── tests/                  # Unit tests
-├── examples/               # Example usage
-├── notebooks/              # Jupyter notebooks for exploration
-└── pyproject.toml          # Project configuration
-```
-
-## Installation
+Open Anaconda Prompt, activate the environment you want to use, and open the
+project directory. For the Anaconda base environment:
 
 ```bash
-pip install -r requirements.txt
+conda activate base
 ```
 
-## Usage
+Run these commands from the directory containing this README:
 
-### Quick Start
+```bash
+python -m pip install -r requirements.txt
+python -m pip install -e . --no-deps
+```
+
+The first command installs NumPy, SciPy, Matplotlib, Cartopy, and pytest.
+The second makes the local `orbit` package available to Python. With an
+editable installation, changes under `src/orbit` are available on the next run.
+Use the same Python environment for installation, examples, and tests.
+To check which interpreter you are using:
+
+```bash
+python -c "import sys; print(sys.executable)"
+```
+
+On this machine, Anaconda Python is at `C:\Users\Vlad\anaconda3\python.exe`.
+If `python` in PowerShell points elsewhere, select Anaconda in your editor
+or use the explicit path, for example:
+
+```powershell
+& 'C:\Users\Vlad\anaconda3\python.exe' -m pytest tests/ -q
+```
+
+Cartopy downloads and caches small Natural Earth datasets on the first map
+run. Internet access is needed for that download; later runs use the cache.
+
+## Run the Examples
+
+Run these commands from the project directory. Each script opens a figure;
+close the figure window to finish the script. Saved PNG files are written
+to the current working directory and overwritten when the script runs again.
+
+| Command | What it shows | Saved figure |
+|---|---|---|
+| `python examples/example_usage.py` | One Kepler orbit in 3D and example state vectors | Display only |
+| `python examples/compare_propagation.py` | Two-body RK4 and RK45 errors against Kepler | `propagation_errors.png` |
+| `python examples/compare_j2_propagation.py` | Separate RK4 and RK45 figures comparing accuracy with and without J2 | `rk4_j2_comparison.png`, `rk45_j2_comparison.png` |
+| `python examples/plot_j2_validation.py` | Numerical RAAN and perigee drift against analytical J2 averages | `j2_validation.png` |
+| `python examples/plot_ground_track.py` | A ground track with coastlines and country borders | `ground_track.png` |
+| `python examples/compare_j2_ground_tracks.py` | Ground tracks with and without J2 after seven days | `j2_ground_track_comparison.png` |
+
+### Two-Body Accuracy Comparison
+
+`compare_propagation.py` runs for **100 initial orbital periods** with
+`dt = 10, 30, 60, 120` seconds. Edit `NUMBER_OF_ORBITS` and `TIME_STEPS` at
+the top of the script to change the experiment.
+
+Both numerical methods are compared with the analytical Kepler solution at
+matching times. Position error is `np.linalg.norm(r_numerical - r_kepler)`
+in meters; velocity error is `np.linalg.norm(v_numerical - v_kepler)` in m/s.
+The script prints final and maximum errors and plots four panels: methods
+by row, position and velocity by column. Each column shares a vertical scale.
+
+RK4 takes one fixed step between consecutive output times. RK45 chooses its
+own internal steps, with `max_step=dt`, `rtol=1e-10`, and `atol=1e-8`.
+Its steps can be smaller than dt, so different dt limits can produce similar
+RK45 curves. All runs integrate continuously without restarting each orbit.
+The final interval may be shorter to reach the exact end time.
+
+Error is measured at each elapsed time, not added to all previous errors.
+It can rise and fall within an orbit. Logarithmic plots omit zero errors
+without changing the calculated values.
+
+### Accuracy With and Without J2
+
+`compare_j2_propagation.py` also uses **100 initial orbital periods** and
+`dt = 10, 30, 60, 120` seconds. Edit `NUMBER_OF_ORBITS`, `TIME_STEPS`, and
+the reference settings near the top of the script.
+
+The script creates **two separate figures**, one for RK4 and one for RK45.
+Each figure has four panels: **without J2** on the top row and **with J2** on
+the bottom row, with position on the left and velocity on the right. The two
+gravity models are plotted separately to avoid overlapping curves. Colors
+identify dt consistently. Vertical axes scale automatically; position panels share one scale across
+both figures and velocity panels share another. The printed summaries include
+final and maximum differences. The output files are `rk4_j2_comparison.png`
+and `rk45_j2_comparison.png`, replacing the previous combined figure.
+
+Without J2, the reference is the analytical Kepler solution. With J2, the
+reference is a more strictly controlled RK45 run:
 
 ```python
-from orbit import propagate_kepl, period, time_steps, constants
-
-# Calculate orbital period
-T = period(constants.a)
-
-# Generate time steps
-steps = time_steps(T, step=constants.step)
-
-# propagate_kepl orbit
-results = propagate_kepl(steps)
+REFERENCE_MAX_STEP = 10  # seconds
+REFERENCE_RTOL = 1e-13
+REFERENCE_ATOL = 1e-11
 ```
 
-Each result contains `time`, the three anomalies, `distance` in meters,
-`speed` in m/s, and the 3D vectors `r_eci` (meters) and `v_eci` (m/s).
-Times are elapsed seconds from the initial position. All angles are radians.
+The RK4 and ordinary RK45 runs use the same J2 acceleration as the reference.
+Ordinary RK45 retains `rtol=1e-10` and `atol=1e-8`, with `max_step=dt`.
+Smaller tolerances ask SciPy to control its estimated local error more
+strictly; they do not guarantee an exact final position error.
 
-To start at a different position or change the orbit orientation:
+The script checks the J2 reference automatically by repeating it with a
+5-second maximum step. The maximum position and velocity changes must each
+be below **1% of the corresponding maximum RK4 difference at the smallest dt**.
+For example, a 67 m maximum RK4 position difference gives a 0.67 m target
+for the reference refinement. A failed check appears in the terminal and
+figure title. The target is relative to RK4, not an absolute 1% accuracy
+guarantee for every curve. Even a passing check does not establish exact
+errors or resolve RK45 differences below the reference uncertainty.
+
+Use the default settings to run the check; no manual acceptance step is
+required. The full experiment can take several minutes. Each propagation
+runs continuously to the exact final time, and position/velocity differences
+are calculated at matching times in meters and m/s.
+
+### Analytical J2 Validation
+
+`plot_j2_validation.py` compares RAAN and argument of perigee recovered from
+RK4 state vectors with first-order analytical J2 drift predictions:
 
 ```python
-import numpy as np
-
-results = propagate_kepl(
-    [0, 60, 120],
-    initial_true_anomaly=np.radians(90),
-    inc=np.radians(45),
-    raan=np.radians(30),
-    argp=np.radians(60),
-)
-print(results[0]["r_eci"])
-print(results[0]["v_eci"])
+predicted_raan = initial_raan + raan_rate * times
+predicted_argp = initial_argp + argp_rate * times
 ```
 
-The numerical RK4 and RK45 propagators can also include Earth's J2 gravity term. It is
-off by default, so existing calls keep the two-body model:
+It uses a separate test orbit: **a = 9,000 km**, **e = 0.2**, and inclinations
+of **40° and 100°**, over **100 initial orbital periods** with **600 RK4 steps
+per period**. Edit these values and the initial angles at the top of the
+script. It prints measured and predicted average drift rates in degrees/day.
 
-```python
-from orbit import propagate_rk4, propagate_rk45
+The analytical formulas describe average drift, so short-period oscillations
+around the predicted lines are expected. This validates long-term angular
+trends, rather than providing a complete analytical J2 position and velocity
+solution. The numerical accuracy comparison and analytical drift validation
+check different aspects of the implementation.
 
-results = propagate_rk4([0, 60, 120], include_j2=True)
-results_rk45 = propagate_rk45([0, 60, 120], include_j2=True, max_step=60)
-```
+### Ground Tracks
 
-Both methods use the same J2 acceleration. RK4 takes one step between output
-times, while RK45 chooses its own steps, limited by `max_step`. To compare
-their numerical accuracy with J2, enable J2 in both methods.
-
-`propagate_kepl` remains the analytical two-body solution and does not include
-J2. J2 calculations assume the ECI z-axis is aligned with Earth's rotation
-axis.
-
-The defaults for these angles are defined in `constants.py`; `f0` is the
-initial true anomaly. Kepler propagation uses an elliptical two-body orbit.
-
-### Run Tests
-
-```bash
-pytest tests/
-```
-
-### Compare Propagation Methods
-
-Run the numerical comparison and plot the accumulated position and velocity
-errors over 100 orbits:
-
-```bash
-python examples/compare_propagation.py
-```
-
-The script compares RK4 and RK45 with the Keplerian propagator, using time
-steps of 10, 30, 60, and 120 seconds. You can change the orbit count and time
-steps near the top of `examples/compare_propagation.py`. Position error is the
-distance between the numerical and Keplerian position vectors, in meters;
-velocity error is the distance between their velocity vectors, in m/s. The
-plots show these errors at each time, so they can rise and fall as the orbit
-continues. The script saves `propagation_errors.png` in the current directory
-and also opens the plot.
-
-RK4 takes each listed time step directly. RK45 is adaptive and uses the listed
-step as a maximum; its internal steps can be smaller to satisfy its error
-tolerances. As a result, RK45 curves for different maximum steps can look
-similar when its tolerances already require smaller steps.
-
-### Plot J2 Validation
-
-```bash
-python examples/plot_j2_validation.py
-```
-
-This plots RAAN and argument of perigee from RK4 with J2 alongside their
-analytical average predictions over 100 orbits. It uses eccentric orbits with
-40-degree and 100-degree inclinations, similar to the J2 tests. You can edit
-the settings at the top of the script. The script prints the measured and
-predicted average drift rates and saves `j2_validation.png` in the current
-directory. Small oscillations around the analytical lines are expected because
-the formulas describe average drift.
-
-### Plot the Ground Track
-
-```bash
-python examples/plot_ground_track.py
-```
-
-This plots latitude against longitude on a world map with coastlines and
-country borders for three orbits using RK45 with J2.
-It saves `ground_track.png` in the current directory and opens the figure.
-Edit `number_of_orbits`, `step` (seconds), `include_j2`, and
-`start_time` near the top of the script. The default start is
-October 31, 2026 at 00:00 UTC. Set it with a timezone-aware datetime:
+`plot_ground_track.py` uses RK45 with J2 for **three initial orbital periods**.
+Edit `number_of_orbits`, `step` (default 60 seconds), `include_j2`, and
+`start_time` at the top of the script. The starting date must include a timezone:
 
 ```python
 from datetime import datetime, timezone
@@ -144,53 +154,151 @@ from datetime import datetime, timezone
 start_time = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
 ```
 
-The script calculates Greenwich's starting angle from this date and displays
-the UTC start on the plot. The orbital elements describe the initial state
-at this time; changing the date does not retrieve a satellite's real orbit.
-Orbital elements come from
-`src/orbit/constants.py`. Lines break at the longitude boundary to avoid
-drawing across the plot when the satellite crosses 180 degrees.
+`compare_j2_ground_tracks.py` uses RK45 twice from the same initial state,
+with J2 disabled and enabled. Edit `number_of_days` (default 7), `step`
+(default 60 seconds), and `start_time`. Both runs propagate through the
+entire duration; the map shows only the final initial-orbital-period interval
+to keep it readable. If the duration is shorter than one period, it shows
+the entire run. The displayed hour count is rounded, so the default label
+says **Final 12 hours**. Blue solid lines show two-body gravity, orange dashed
+lines include J2, and dots mark the final positions. This comparison shows
+the physical effect of J2, rather than numerical integration error.
 
-The map uses Cartopy, included in `requirements.txt`. Install it into the
-same Python environment you use to run the script:
+Both map examples convert ECI positions into Earth-fixed coordinates using
+Earth's rotation, then calculate geocentric latitude and longitude on a
+spherical Earth. Longitude is positive eastward and latitude is positive
+northward. Lines break at ±180° longitude to avoid drawing across the map.
 
-```bash
-python -m pip install -r requirements.txt
+The starting Greenwich angle uses the approximate
+[USNO sidereal-time formula](https://aa.usno.navy.mil/faq/GAST). The model
+uses UTC in place of UT1 and a constant rotation rate during propagation.
+Interpret the orbit's ECI axes as the mean equator and equinox at the start
+date, held fixed during the run. Precession, nutation, polar motion, and
+ellipsoidal/geodetic latitude are omitted. This is not a precise conversion
+of arbitrary J2000 coordinates; see the
+[ESA frame transformation explanation](https://gssc.esa.int/navipedia/index.php?title=Transformation_between_Celestial_and_Terrestrial_Frames)
+for the full transformation. Changing the date sets Earth's starting
+orientation; it does not retrieve a satellite's real orbit.
+
+## Use the Package
+
+After installation, a simple propagation looks like this:
+
+```python
+from orbit import constants, period, time_steps, propagate_kepl
+
+T = period(constants.a, constants.mu)
+times = [0] + time_steps(T, step=60)
+results = propagate_kepl(times)
+
+print(results[0]["r_eci"])  # Position in meters.
+print(results[0]["v_eci"])  # Velocity in m/s.
 ```
 
-On the first run, Cartopy downloads small Natural Earth map datasets and
-caches them for later use, so that first run needs internet access.
+`time_steps(T, step)` excludes zero and includes T exactly. Prepend `[0]`
+when you want the initial state in the output.
 
-The conversion rotates ECI positions into the Earth-fixed frame using a
-constant Earth rotation rate, then calculates latitude and longitude on a
-spherical Earth. Longitude is positive eastward. The public helper
-`greenwich_angle(start_time)` returns the approximate Greenwich mean sidereal
-angle in radians using the [USNO sidereal-time formula](https://aa.usno.navy.mil/faq/GAST).
-It accepts timezone-aware datetimes and converts them to UTC; datetimes without
-a timezone are rejected. The example passes this angle to `eci_to_lat_lon`
-through its existing `initial_earth_angle` argument.
+All three propagators accept `time_values` (elapsed seconds) and these
+optional orbital arguments, whose defaults come from `constants.py`:
+`a_value`, `e_value`, `mu_value`, `initial_true_anomaly`, `inc`, `raan`, `argp`.
+Use meters, seconds, and radians. The initial true anomaly (`f0` in the
+constants) specifies the position along the orbit at time zero.
 
-This illustrative model uses UTC in place of UT1 and geocentric latitude.
-Interpret the orbit's ECI axes as the mean equator and equinox at the start
-date, held fixed during propagation. The conversion omits precession,
-nutation, and polar motion; it is not a precise conversion of arbitrary
-J2000 coordinates. See the [ESA frame transformation explanation](https://gssc.esa.int/navipedia/index.php?title=Transformation_between_Celestial_and_Terrestrial_Frames)
-for the full transformation.
+| Function | Model and additional options |
+|---|---|
+| `propagate_kepl(time_values, ...)` | Analytical elliptical two-body solution; no J2 |
+| `propagate_rk4(time_values, ..., include_j2=False)` | Fixed-step numerical propagation, optionally with J2 |
+| `propagate_rk45(time_values, ..., max_step=np.inf, include_j2=False, rtol=1e-10, atol=1e-8)` | Adaptive numerical propagation, optionally with J2 |
 
-## Orbital Parameters
+The `...` above represents the common orbital arguments, not literal Python
+syntax for a call. For example:
 
-Default parameters (defined in `src/orbit/constants.py`):
-- **a** (semi-major axis): 25,000 km
-- **e** (eccentricity): 0.625
-- **μ** (Earth's gravitational parameter): 3.986 × 10¹⁴ m³/s²
-- **step** (time step): 60 seconds
+```python
+import numpy as np
+from orbit import propagate_rk4, propagate_rk45
 
-## Key Functions
+times = [0, 60, 120]
+rk4_results = propagate_rk4(times, inc=np.radians(45), include_j2=True)
+rk45_results = propagate_rk45(
+    times, inc=np.radians(45), include_j2=True, max_step=60,
+)
+```
 
-- `propagate_kepl(time_values, a, e, mu)` - propagate_kepl orbit over time
-- `mean_anomaly(time, a, mu)` - Calculate mean anomaly
-- `eccentric_anomaly(mean_anomaly, e)` - Solve Kepler's equation
-- `true_anomaly(eccentric_anomaly, e)` - Calculate true anomaly
-- `distance(a, true_anomaly, e)` - Calculate distance from Earth
-- `speed(distance, a, mu)` - Calculate orbital speed
-- `period(a, mu)` - Calculate orbital period
+Numerical times must be finite, nonnegative, and increasing. RK4 also accepts
+repeated times; RK45 requires strictly increasing times. Choose small output
+intervals for RK4 because each interval is one integration step. RK45's
+`rtol` and `atol` must be finite positive scalars; `max_step` must be positive
+and may be infinity.
+
+Every result contains `time`, `r_eci`, `v_eci`, `distance`, and `speed`.
+Only Kepler results also contain `mean_anomaly`, `eccentric_anomaly`, and
+`true_anomaly`. Both numerical methods use the same J2 acceleration when
+enabled; J2 is off by default. The ECI z-axis is aligned with Earth's spin
+axis. Atmospheric drag is not implemented.
+
+Other useful functions:
+
+| Function | Result |
+|---|---|
+| `period(a, mu)` | Two-body orbital period in seconds |
+| `distance(a, true_anomaly_value, e)` | Distance from Earth's center in meters |
+| `speed(distance_value, a, mu)` | Two-body speed in m/s |
+| `greenwich_angle(start_time)` | Approximate starting Greenwich angle in radians; requires a timezone-aware datetime |
+| `eci_to_lat_lon(position, time, initial_earth_angle=0)` | Geocentric latitude and longitude in degrees; the default angle aligns Greenwich with the ECI x-axis at time zero |
+
+## Default Orbit
+
+Edit `src/orbit/constants.py` before running a script to change the shared
+defaults. The analytical J2 validation example instead defines its test
+orbit at the top of its own file.
+
+| Parameter | Current value |
+|---|---|
+| Semi-major axis, `a` | 26,600 km |
+| Eccentricity, `e` | 0.7 |
+| Gravitational parameter, `mu` | 3.986 × 10¹⁴ m³/s² |
+| Initial true anomaly, `f0` | 0° |
+| Inclination, `inc` | 63.4° |
+| RAAN, `raan` | 30° |
+| Argument of perigee, `argp` | 270° |
+| Default time step, `step` | 60 seconds |
+| Earth radius | 6,378 km |
+| Earth rotation rate | 7.2921150 × 10⁻⁵ rad/s |
+| J2 coefficient | 1.08263 × 10⁻³ |
+
+Distances are stored in meters and angles in radians in the code, even when
+the table and plots display kilometers or degrees.
+
+## Tests
+
+Run with the same Anaconda environment used for the examples:
+
+```bash
+python -m pytest tests/ -q
+```
+
+The tests cover Kepler propagation and recovered orbital elements, numerical
+accuracy and convergence, J2 average drift, RK45 options and input checks,
+Greenwich-angle and ground-track conversion, and a short combined comparison.
+The long 100-orbit accuracy experiments are separate scripts, not part of
+the normal test command.
+
+## Project Structure
+
+```text
+src/orbit/
+    constants.py       Shared orbit and Earth parameters
+    propagation.py     Kepler, RK4, and RK45 propagators
+    RK4.py             One classical RK4 integration step
+    J2.py              J2 acceleration and analytical average drift rates
+    ground_track.py    Greenwich angle and latitude/longitude conversion
+    orbit.py           Orbital geometry, state conversion, and acceleration
+    anomalies.py       Mean, eccentric, and true anomalies
+    rotations.py       Rotation matrices
+    utils.py           Output-time generation
+examples/              Runnable plots and comparisons
+tests/                 Automated tests
+notebooks/             Notebook experiments
+requirements.txt       Dependencies for examples and tests
+pyproject.toml         Package configuration
+```

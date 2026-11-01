@@ -79,6 +79,8 @@ def propagate_rk45(
     argp=constants.argp,
     max_step=np.inf,
     include_j2=False,
+    rtol=1e-10,
+    atol=1e-8,
 ):
     """Propagate in ECI with SciPy's adaptive RK45 solver.
 
@@ -86,12 +88,16 @@ def propagate_rk45(
     These are output times; SciPy chooses its own internal integration steps.
     Set include_j2=True to include Earth's J2 perturbation.
     Positions are meters and velocities are m/s.
+    rtol and atol are positive scalar error tolerances for SciPy.
     """
     a, e, mu = a_value, e_value, mu_value
     if a <= 0 or not (0 <= e < 1) or mu <= 0:
         raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
     if np.isnan(max_step) or max_step <= 0:
         raise ValueError("max_step must be positive")
+    for name, value in [("rtol", rtol), ("atol", atol)]:
+        if not np.isscalar(value) or not np.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite positive scalar")
 
     times = np.asarray(time_values, dtype=float)
     if times.ndim != 1:
@@ -121,8 +127,8 @@ def propagate_rk45(
             method="RK45",
             max_step=max_step,
             t_eval=times,
-            rtol=1e-10,
-            atol=1e-8,
+            rtol=rtol,
+            atol=atol,
         )
         if not solution.success:
             raise RuntimeError(solution.message)
