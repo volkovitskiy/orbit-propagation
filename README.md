@@ -52,6 +52,9 @@ to the current working directory and overwritten when the script runs again.
 | `python examples/example_usage.py` | One Kepler orbit in 3D and example state vectors | Display only |
 | `python examples/compare_propagation.py` | Two-body RK4 and RK45 errors against Kepler | `propagation_errors.png` |
 | `python examples/compare_j2_propagation.py` | Separate RK4 and RK45 figures comparing accuracy with and without J2 | `rk4_j2_comparison.png`, `rk45_j2_comparison.png` |
+| `python examples/plot_conservation.py` | Relative two-body energy and angular-momentum errors for RK4 and RK45 | `conservation_errors.png` |
+| `python examples/plot_orbital_elements.py` | Evolution of a, e, i, RAAN, and argument of perigee with and without J2 | `orbital_elements_j2.png` |
+| `python examples/plot_j2_divergence.py` | ECI position divergence between two-body and J2 models | `j2_position_divergence.png` |
 | `python examples/plot_j2_validation.py` | Numerical RAAN and perigee drift against analytical J2 averages | `j2_validation.png` |
 | `python examples/plot_ground_track.py` | A ground track with coastlines and country borders | `ground_track.png` |
 | `python examples/compare_j2_ground_tracks.py` | Ground tracks with and without J2 after seven days | `j2_ground_track_comparison.png` |
@@ -120,6 +123,83 @@ Use the default settings to run the check; no manual acceptance step is
 required. The full experiment can take several minutes. Each propagation
 runs continuously to the exact final time, and position/velocity differences
 are calculated at matching times in meters and m/s.
+
+### Energy and Angular-Momentum Conservation
+
+```bash
+python examples/plot_conservation.py
+```
+
+This uses the pure two-body model for both RK4 and RK45. Defaults are
+`NUMBER_OF_ORBITS = 100` and `TIME_STEP = 60` seconds, editable at the top.
+The RK45 maximum step equals `TIME_STEP`; the orbital elements come from
+`constants.py`. Both runs start at time zero and propagate continuously to
+the exact final time.
+
+For each state, the script calculates specific orbital energy
+`energy = np.dot(v, v) / 2 - mu / np.linalg.norm(r)` and specific angular-momentum
+magnitude `h = np.linalg.norm(np.cross(r, v))`. The initial values are taken
+from the state at time zero. The two plotted quantities are dimensionless:
+
+- Signed relative energy error: `(energy - initial_energy) / abs(initial_energy)`.
+- Absolute relative angular-momentum error: `abs(h - initial_h) / initial_h`.
+
+The four panels have methods by row and quantities by column, with shared
+vertical scales within each column. Energy uses a symmetric logarithmic
+scale, linear between -1e-12 and +1e-12, to retain negative errors and zero.
+Angular-momentum error uses a logarithmic scale and omits zero samples only
+from the plot. The script prints final and maximum absolute relative errors
+and saves `conservation_errors.png`. These conservation checks are for
+two-body gravity; they do not interpret the two-body energy or total angular
+momentum as conserved quantities in the J2 model.
+
+### Orbital Elements With and Without J2
+
+```bash
+python examples/plot_orbital_elements.py
+```
+
+This propagates the same initial state with RK45 twice, with J2 disabled and
+enabled. Edit `NUMBER_OF_DAYS` (default 7) and `TIME_STEP` (default 60 seconds)
+at the top. Both runs use matching output times and `max_step=TIME_STEP`.
+The five panels show semi-major axis in kilometers, eccentricity, inclination,
+RAAN, and argument of perigee in degrees. Angles are unwrapped to avoid
+artificial jumps at 360 degrees. The script saves `orbital_elements_j2.png`
+and prints initial, final, minimum, and maximum values in the plotted units.
+
+The elements are recovered from each position and velocity vector using
+`orbital_elements_from_state(position, velocity, mu)`. It returns a dictionary
+with `a` (meters), `e` (dimensionless), and `inc`, `raan`, `argp`, and
+`true_anomaly` (radians). Defined angles are in [0, 2*pi). These are
+instantaneous, or osculating, two-body elements, rather than averaged J2
+elements. Short-period variations in a, e, and i are expected with J2; they
+should not be read as numerical conservation errors. The default inclination
+of 63.4 degrees is near the critical inclination, so average argument-of-perigee
+drift is small. Undefined angles are NaN: RAAN for equatorial orbits,
+argument of perigee for circular/equatorial orbits, and true anomaly for
+circular orbits. True anomaly is defined for eccentric equatorial orbits;
+the plot labels entirely undefined angle histories instead of inventing values.
+
+### Position Divergence Caused by J2
+
+```bash
+python examples/plot_j2_divergence.py
+```
+
+This runs RK45 twice from identical initial conditions: once with two-body
+gravity and once with J2 enabled. Edit `NUMBER_OF_DAYS` (default 7) and
+`TIME_STEP` (default 60 seconds) at the top. Orbital elements come from
+`constants.py`. Both runs integrate continuously at matching output times,
+including time zero and the exact final time, with `max_step=TIME_STEP`.
+
+The plotted value is `np.linalg.norm(r_j2 - r_two_body) / 1000`, in kilometers,
+against elapsed days. The script saves `j2_position_divergence.png` and
+prints the final and maximum sampled position differences, with the time of
+the maximum. This is the three-dimensional ECI separation between the two
+model predictions, not a ground-surface distance or an estimate of numerical
+integration error. It includes both orientation and orbital-phase differences
+caused by J2, so it can rise and fall within an orbit rather than growing
+monotonically. It does not measure either model against a real satellite.
 
 ### Analytical J2 Validation
 
@@ -245,6 +325,7 @@ Other useful functions:
 | `speed(distance_value, a, mu)` | Two-body speed in m/s |
 | `greenwich_angle(start_time)` | Approximate starting Greenwich angle in radians; requires a timezone-aware datetime |
 | `eci_to_lat_lon(position, time, initial_earth_angle=0)` | Geocentric latitude and longitude in degrees; the default angle aligns Greenwich with the ECI x-axis at time zero |
+| `orbital_elements_from_state(position, velocity, mu)` | Instantaneous a, e, inc, raan, argp, and true_anomaly; meters/radians, with NaN for undefined angles |
 
 ## Default Orbit
 
@@ -279,7 +360,8 @@ python -m pytest tests/ -q
 
 The tests cover Kepler propagation and recovered orbital elements, numerical
 accuracy and convergence, J2 average drift, RK45 options and input checks,
-Greenwich-angle and ground-track conversion, and a short combined comparison.
+Greenwich-angle and ground-track conversion, orbital-element recovery,
+conservation-error calculations, and a short combined comparison.
 The long 100-orbit accuracy experiments are separate scripts, not part of
 the normal test command.
 
@@ -292,6 +374,7 @@ src/orbit/
     RK4.py             One classical RK4 integration step
     J2.py              J2 acceleration and analytical average drift rates
     ground_track.py    Greenwich angle and latitude/longitude conversion
+    elements.py        Recover instantaneous elements from a state vector
     orbit.py           Orbital geometry, state conversion, and acceleration
     anomalies.py       Mean, eccentric, and true anomalies
     rotations.py       Rotation matrices

@@ -4,6 +4,7 @@ from .anomalies import mean_anomaly, eccentric_anomaly, true_anomaly
 from .orbit import distance, speed, period
 from .utils import time_steps
 from .ground_track import eci_to_lat_lon, greenwich_angle
+from .elements import orbital_elements_from_state
 
 __all__ = [
     "propagate_kepl",
@@ -18,4 +19,5 @@ __all__ = [
     "time_steps",
     "eci_to_lat_lon",
     "greenwich_angle",
+    "orbital_elements_from_state",
 ]

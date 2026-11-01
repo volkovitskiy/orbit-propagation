@@ -10,6 +10,7 @@ authors = [{name = "Vladislav Volkovitskii"}]
 requires-python = ">=3.8"
 dependencies = [
     "numpy>=1.20.0",
+    "scipy>=1.10.0",
 ]
 
 [project.optional-dependencies]
