@@ -13,8 +13,8 @@ from orbit.J2 import argp_dot, raan_dot
 
 
 # Change these settings to try another orbit.
-number_of_orbits = 100
-steps_per_orbit = 600
+NUMBER_OF_ORBITS = 100
+STEPS_PER_ORBIT = 600
 a = 9_000_000.0  # meters
 e = 0.2
 mu = constants.mu
@@ -27,16 +27,16 @@ initial_true_anomaly = np.radians(40)
 def main():
     T = period(a, mu)
     times = np.linspace(
-        0, number_of_orbits * T, number_of_orbits * steps_per_orbit + 1
+        0, NUMBER_OF_ORBITS * T, NUMBER_OF_ORBITS * STEPS_PER_ORBIT + 1
     )
     orbits_elapsed = times / T
-    print(f"RK4 time step: {T / steps_per_orbit:.2f} seconds")
+    print(f"RK4 time step: {T / STEPS_PER_ORBIT:.2f} seconds")
 
     figure, axes = plt.subplots(2, 2, figsize=(11, 7))
 
     for row, inclination in enumerate(inclinations):
         inc = np.radians(inclination)
-        print(f"Propagating {number_of_orbits} orbits at i = {inclination} degrees...")
+        print(f"Propagating {NUMBER_OF_ORBITS} orbits at i = {inclination} degrees...")
         results = propagate_rk4(
             times,
             a_value=a,
@@ -109,7 +109,7 @@ def main():
 
         for axis in axes[row]:
             axis.set_xlabel("Elapsed time (orbits)")
-            axis.set_xlim(0, number_of_orbits)
+            axis.set_xlim(0, NUMBER_OF_ORBITS)
             axis.grid(True)
             axis.legend()
 

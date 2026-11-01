@@ -1,12 +1,10 @@
-import runpy
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 
-script = runpy.run_path(str(Path(__file__).parent.parent / "examples" / "compare_j2_propagation.py"))
-calculate_errors = script["calculate_errors"]
+from examples.compare_propagation import main
+from orbit.analysis import calculate_errors
 
 
 def test_comparison_calculates_vector_norms_and_keeps_zero_errors():
@@ -28,32 +26,15 @@ def test_comparison_rejects_mismatched_times(times):
         calculate_errors(results, times, np.zeros((len(times), 3)), np.zeros((len(times), 3)))
 
 
-def test_short_comparison_runs_both_models_and_shares_scales_by_quantity(monkeypatch):
+def test_short_comparison_runs_both_models_and_shares_scales_by_quantity(tmp_path, monkeypatch):
     import matplotlib.pyplot as plt
-    from matplotlib.figure import Figure
 
-    main = script["main"]
-    settings = main.__globals__
-    monkeypatch.setitem(settings, "NUMBER_OF_ORBITS", 0.05)
-    monkeypatch.setitem(settings, "TIME_STEPS", [10, 30])
-    calls = []
-    for name in ["propagate_rk4", "propagate_rk45"]:
-        original = settings[name]
-
-        def record_call(*args, original=original, name=name, **kwargs):
-            calls.append((name, kwargs.get("include_j2", False)))
-            return original(*args, **kwargs)
-
-        monkeypatch.setitem(settings, name, record_call)
-    monkeypatch.setattr(plt, "show", lambda: None)
-    monkeypatch.setattr(Figure, "savefig", lambda *args, **kwargs: None)
+    # Save real plots in pytest's temporary directory.
+    monkeypatch.chdir(tmp_path)
     try:
-        main()
-        assert ("propagate_rk4", False) in calls
-        assert ("propagate_rk4", True) in calls
-        assert ("propagate_rk45", False) in calls
-        assert ("propagate_rk45", True) in calls
-        figures = [plt.figure(number) for number in plt.get_fignums()]
+        figures = main(number_of_orbits=0.05, step_sizes=[10, 30], include_j2=True, show=False)
+        assert (tmp_path / "rk4_j2_comparison.png").is_file()
+        assert (tmp_path / "rk45_j2_comparison.png").is_file()
         assert len(figures) == 2
         for method, figure in zip(["RK4", "RK45"], figures):
             assert method in figure._suptitle.get_text()

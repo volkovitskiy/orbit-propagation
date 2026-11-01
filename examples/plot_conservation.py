@@ -11,26 +11,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from orbit import constants, period, propagate_rk4, propagate_rk45, time_steps
 
 
+from orbit.analysis import conservation_errors
+
+
 # Edit these settings. Orbital elements come from constants.py.
 NUMBER_OF_ORBITS = 100
 TIME_STEP = 60  # seconds; fixed RK4 step and maximum RK45 step
-
-
-def conservation_errors(results, mu=constants.mu):
-    """Return signed relative energy error and absolute relative h error."""
-    energies = []
-    angular_momenta = []
-    for result in results:
-        r = result["r_eci"]
-        v = result["v_eci"]
-        energies.append(np.dot(v, v) / 2 - mu / np.linalg.norm(r))
-        angular_momenta.append(np.linalg.norm(np.cross(r, v)))
-
-    energies = np.array(energies)
-    angular_momenta = np.array(angular_momenta)
-    energy_errors = (energies - energies[0]) / abs(energies[0])
-    momentum_errors = abs(angular_momenta - angular_momenta[0]) / angular_momenta[0]
-    return energy_errors, momentum_errors
 
 
 def main():
@@ -42,12 +28,12 @@ def main():
     orbits_elapsed = times / orbital_period
     figure, axes = plt.subplots(2, 2, figsize=(11, 8), sharey="col", layout="constrained")
 
-    for row, (method, propagate) in enumerate([("RK4", propagate_rk4), ("RK45", propagate_rk45)]):
+    for row, method in enumerate(["RK4", "RK45"]):
         print(f"Running two-body {method} for {NUMBER_OF_ORBITS:g} orbits...", flush=True)
         if method == "RK45":
-            results = propagate(times, include_j2=False, max_step=TIME_STEP)
+            results = propagate_rk45(times, include_j2=False, max_step=TIME_STEP)
         else:
-            results = propagate(times, include_j2=False)
+            results = propagate_rk4(times, include_j2=False)
         energy_errors, momentum_errors = conservation_errors(results)
         del results
 

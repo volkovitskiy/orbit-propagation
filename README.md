@@ -83,9 +83,11 @@ without changing the calculated values.
 
 ### Accuracy With and Without J2
 
-`compare_j2_propagation.py` also uses **100 initial orbital periods** and
+`compare_j2_propagation.py` is a shortcut that calls `compare_propagation.py`
+with `include_j2=True`. It also uses **100 initial orbital periods** and
 `dt = 10, 30, 60, 120` seconds. Edit `NUMBER_OF_ORBITS`, `TIME_STEPS`, and
-the reference settings near the top of the script.
+the reference settings near the top of `compare_propagation.py`.
+Setting `INCLUDE_J2 = True` there enables the same comparison directly.
 
 The script creates **two separate figures**, one for RK4 and one for RK45.
 Each figure has four panels: **without J2** on the top row and **with J2** on
@@ -225,18 +227,20 @@ check different aspects of the implementation.
 ### Ground Tracks
 
 `plot_ground_track.py` uses RK45 with J2 for **three initial orbital periods**.
-Edit `number_of_orbits`, `step` (default 60 seconds), `include_j2`, and
-`start_time` at the top of the script. The starting date must include a timezone:
+Edit `NUMBER_OF_ORBITS`, `TIME_STEP` (default 60 seconds), `INCLUDE_J2`, and
+`START_TIME` at the top of `plot_ground_track.py`. The starting date must include a timezone:
 
 ```python
 from datetime import datetime, timezone
 
-start_time = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
+START_TIME = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
 ```
 
-`compare_j2_ground_tracks.py` uses RK45 twice from the same initial state,
-with J2 disabled and enabled. Edit `number_of_days` (default 7), `step`
-(default 60 seconds), and `start_time`. Both runs propagate through the
+`compare_j2_ground_tracks.py` is a shortcut for `plot_ground_track.py` with
+`compare_j2=True`. It uses RK45 twice from the same initial state,
+with J2 disabled and enabled. Edit `NUMBER_OF_DAYS` (default 7), `TIME_STEP`
+(default 60 seconds), and `START_TIME` in `plot_ground_track.py`.
+Setting `COMPARE_J2 = True` there enables the same comparison directly. Both runs propagate through the
 entire duration; the map shows only the final initial-orbital-period interval
 to keep it readable. If the duration is shorter than one period, it shows
 the entire run. The displayed hour count is rounded, so the default label
@@ -350,6 +354,10 @@ orbit at the top of its own file.
 Distances are stored in meters and angles in radians in the code, even when
 the table and plots display kilometers or degrees.
 
+Reusable calculations live in `src/orbit/analysis.py`: `conservation_errors`,
+`element_history`, and `calculate_errors`. The examples call these functions
+and draw the figures; the tests import the calculations directly.
+
 ## Tests
 
 Run with the same Anaconda environment used for the examples:
@@ -375,6 +383,7 @@ src/orbit/
     J2.py              J2 acceleration and analytical average drift rates
     ground_track.py    Greenwich angle and latitude/longitude conversion
     elements.py        Recover instantaneous elements from a state vector
+    analysis.py        Conservation errors, element histories, and state errors
     orbit.py           Orbital geometry, state conversion, and acceleration
     anomalies.py       Mean, eccentric, and true anomalies
     rotations.py       Rotation matrices

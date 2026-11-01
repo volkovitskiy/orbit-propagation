@@ -8,7 +8,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, orbital_elements_from_state, propagate_rk45, time_steps
+from orbit import constants, propagate_rk45, time_steps
+
+
+from orbit.analysis import element_history
 
 
 # Edit these settings. Both runs use the initial elements from constants.py.
@@ -16,20 +19,21 @@ NUMBER_OF_DAYS = 7
 TIME_STEP = 60  # seconds; output interval and maximum RK45 step
 
 
-def element_history(results, mu=constants.mu):
-    """Recover orbital elements from every numerical state."""
-    history = {"a": [], "e": [], "inc": [], "raan": [], "argp": []}
-    for result in results:
-        elements = orbital_elements_from_state(result["r_eci"], result["v_eci"], mu=mu)
-        for name in history:
-            history[name].append(elements[name])
-    for name in history:
-        history[name] = np.array(history[name])
-    # Prevent artificial angle jumps at the 0/360 degree boundary.
-    for name in ["raan", "argp"]:
-        defined = np.isfinite(history[name])
-        history[name][defined] = np.unwrap(history[name][defined])
-    return history
+def plot_element(axis, times, values, title, label, model, color):
+    if np.any(np.isfinite(values)):
+        axis.plot(times, values, color=color, label=model, linewidth=1)
+        axis.legend()
+        print(f"  {title}: initial={values[0]:.8g}, final={values[-1]:.8g}, "
+              f"min={np.nanmin(values):.8g}, max={np.nanmax(values):.8g}")
+    elif not axis.texts:
+        axis.text(0.5, 0.5, "Angle undefined for this orbit",
+                  ha="center", va="center", transform=axis.transAxes)
+    axis.set_title(title)
+    axis.set_ylabel(label)
+    axis.set_xlabel("Elapsed time (days)")
+    axis.set_xlim(0, NUMBER_OF_DAYS)
+    axis.ticklabel_format(axis="y", style="plain", useOffset=False)
+    axis.grid(True)
 
 
 def main():
@@ -39,41 +43,29 @@ def main():
     times = np.array([0] + time_steps(NUMBER_OF_DAYS * 86400, step=TIME_STEP))
     elapsed_days = times / 86400
     figure, axes = plt.subplots(3, 2, figsize=(12, 10), layout="constrained")
-    names = ["a", "e", "inc", "raan", "argp"]
-    titles = ["Semi-major axis", "Eccentricity", "Inclination", "RAAN", "Argument of perigee"]
-    labels = ["a (km)", "e", "i (degrees)", "RAAN (degrees)", "Argument of perigee (degrees)"]
-
-    for model, include_j2, color in [("Without J2", False, "tab:blue"), ("With J2", True, "tab:orange")]:
+    for include_j2 in [False, True]:
+        if include_j2:
+            model = "With J2"
+            color = "tab:orange"
+        else:
+            model = "Without J2"
+            color = "tab:blue"
         print(f"Running RK45 {model.lower()} for {NUMBER_OF_DAYS:g} days...", flush=True)
         results = propagate_rk45(times, include_j2=include_j2, max_step=TIME_STEP)
         history = element_history(results)
         del results
 
-        for index, name in enumerate(names):
-            axis = axes.flat[index]
-            values = history[name]
-            if name == "a":
-                values = values / 1000
-            elif name in ["inc", "raan", "argp"]:
-                values = np.degrees(values)
-            if np.all(np.isnan(values)) and not axis.texts:
-                axis.text(0.5, 0.5, "Angle undefined for this orbit",
-                          ha="center", va="center", transform=axis.transAxes)
-            elif np.any(np.isfinite(values)):
-                axis.plot(elapsed_days, values, color=color, label=model, linewidth=1)
-                print(f"  {name}: initial={values[0]:.8g}, final={values[-1]:.8g}, "
-                      f"min={np.nanmin(values):.8g}, max={np.nanmax(values):.8g}")
+        plot_element(axes[0, 0], elapsed_days, history["a"] / 1000,
+                     "Semi-major axis", "a (km)", model, color)
+        plot_element(axes[0, 1], elapsed_days, history["e"],
+                     "Eccentricity", "e", model, color)
+        plot_element(axes[1, 0], elapsed_days, np.degrees(history["inc"]),
+                     "Inclination", "i (degrees)", model, color)
+        plot_element(axes[1, 1], elapsed_days, np.degrees(history["raan"]),
+                     "RAAN", "RAAN (degrees)", model, color)
+        plot_element(axes[2, 0], elapsed_days, np.degrees(history["argp"]),
+                     "Argument of perigee", "Argument of perigee (degrees)", model, color)
 
-    for index, name in enumerate(names):
-        axis = axes.flat[index]
-        axis.set_title(titles[index])
-        axis.set_ylabel(labels[index])
-        axis.set_xlabel("Elapsed time (days)")
-        axis.set_xlim(0, NUMBER_OF_DAYS)
-        axis.ticklabel_format(axis="y", style="plain", useOffset=False)
-        axis.grid(True)
-        if axis.lines:
-            axis.legend()
     axes[2, 1].axis("off")
     figure.suptitle("Instantaneous orbital elements with and without J2 (RK45 for both)")
     figure.savefig("orbital_elements_j2.png", dpi=150)

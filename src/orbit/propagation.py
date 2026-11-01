@@ -96,7 +96,9 @@ def propagate_rk45(
     if np.isnan(max_step) or max_step <= 0:
         raise ValueError("max_step must be positive")
     for name, value in [("rtol", rtol), ("atol", atol)]:
-        if not np.isscalar(value) or not np.isfinite(value) or value <= 0:
+        if not np.isscalar(value):
+            raise ValueError(f"{name} must be a finite positive scalar")
+        if not np.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be a finite positive scalar")
 
     times = np.asarray(time_values, dtype=float)
@@ -104,9 +106,11 @@ def propagate_rk45(
         raise ValueError("Times must be a one-dimensional list")
     if len(times) == 0:
         return []
-    if (not np.all(np.isfinite(times)) or np.any(times < 0)
-            or np.any(np.diff(times) <= 0)):
-        raise ValueError("Times must be finite, nonnegative, and strictly increasing")
+    for index, time in enumerate(times):
+        if not np.isfinite(time) or time < 0:
+            raise ValueError("Times must be finite and nonnegative")
+        if index > 0 and time <= times[index - 1]:
+            raise ValueError("Times must be strictly increasing")
 
     r, v = PQW_to_ECI_transformation(
         initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp

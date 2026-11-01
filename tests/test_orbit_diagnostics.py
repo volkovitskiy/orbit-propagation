@@ -1,4 +1,3 @@
-import runpy
 import sys
 from pathlib import Path
 
@@ -11,9 +10,7 @@ from orbit import orbital_elements_from_state, period, propagate_kepl
 from orbit.orbit import PQW_to_ECI_transformation
 
 
-examples = Path(__file__).parent.parent / "examples"
-conservation_errors = runpy.run_path(str(examples / "plot_conservation.py"))["conservation_errors"]
-element_history = runpy.run_path(str(examples / "plot_orbital_elements.py"))["element_history"]
+from orbit.analysis import conservation_errors, element_history
 
 
 def test_relative_conservation_errors_keep_energy_sign_and_use_h_magnitude():

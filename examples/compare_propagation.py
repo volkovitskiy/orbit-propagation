@@ -1,4 +1,4 @@
-"""Compare numerical orbit propagation with the Keplerian solution."""
+"""Compare RK4 and RK45 accuracy with and without J2."""
 
 import sys
 from pathlib import Path
@@ -8,150 +8,194 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, period, propagate_kepl, propagate_rk4, propagate_rk45
+from orbit import constants, period, propagate_kepl, propagate_rk4, propagate_rk45, time_steps
+from orbit.analysis import calculate_errors
 
 
-# Change these values to try a different experiment.
+# Edit these settings to change the experiment.
+INCLUDE_J2 = False  # True adds J2 comparisons alongside the two-body results.
 NUMBER_OF_ORBITS = 100
 TIME_STEPS = [10, 30, 60, 120]  # seconds
-COMPARISON_CHUNK_SIZE = 10_000
+REFERENCE_CHUNK_SIZE = 10_000
+REFERENCE_MAX_STEP = 10  # seconds; checked against half this step limit
+REFERENCE_RTOL = 1e-13
+REFERENCE_ATOL = 1e-11
 
 
-def make_times(total_time, dt):
-    """Make output times at dt intervals and include the final time."""
-    times = np.arange(0, total_time, dt, dtype=float)
-    if times[-1] != total_time:
-        times = np.append(times, total_time)
-    return times
-
-
-def compare_one_run(method_name, propagate, times, dt, parameters):
-    """Run one numerical method and compare its states with Kepler's solution."""
-    print(f"Running {method_name} with dt={dt} seconds...")
-
-    if method_name == "RK45":
-        numerical_results = propagate(times, max_step=dt, **parameters)
-    else:
-        numerical_results = propagate(times, **parameters)
-
-    position_errors = np.empty(len(times))
-    velocity_errors = np.empty(len(times))
-
-    # Calculate the analytical reference in small groups to use less memory.
-    for start in range(0, len(times), COMPARISON_CHUNK_SIZE):
-        stop = min(start + COMPARISON_CHUNK_SIZE, len(times))
-        kepler_results = propagate_kepl(times[start:stop], **parameters)
-
-        for index in range(start, stop):
-            numerical = numerical_results[index]
-            kepler = kepler_results[index - start]
-            position_errors[index] = np.linalg.norm(
-                numerical["r_eci"] - kepler["r_eci"]
-            )
-            velocity_errors[index] = np.linalg.norm(
-                numerical["v_eci"] - kepler["v_eci"]
-            )
-
-        del kepler_results
-
-    del numerical_results
-    return position_errors, velocity_errors
-
-
-def print_error_summary(method_name, dt, position_errors, velocity_errors):
+def print_summary(method, dt, position_errors, velocity_errors):
     print(
-        f"{method_name:4} {dt:>4} s | "
+        f"{method:4} {dt:>4} s | "
         f"position final/max: {position_errors[-1]:.6g} / "
-        f"{np.max(position_errors):.6g} m | "
+        f"{max(position_errors):.6g} m | "
         f"velocity final/max: {velocity_errors[-1]:.6g} / "
-        f"{np.max(velocity_errors):.6g} m/s"
+        f"{max(velocity_errors):.6g} m/s",
+        flush=True,
     )
 
 
-def plot_errors(orbits_elapsed_values, errors):
-    # Share each column's vertical scale so RK4 and RK45 are directly comparable.
-    figure, axes = plt.subplots(2, 2, figsize=(11, 8), sharey="col")
+def plot_panel(axis, runs, quantity, model, number_of_orbits):
     colors = ["blue", "green", "orange", "red"]
-
-    for row, method_name in enumerate(["RK4", "RK45"]):
-        for column, error_name in enumerate(["position", "velocity"]):
-            axis = axes[row, column]
-            for color, dt, orbits_elapsed, error_values in zip(
-                colors,
-                TIME_STEPS,
-                orbits_elapsed_values,
-                errors[method_name][error_name],
-            ):
-                # Logarithmic axes cannot display zero, so leave those samples out.
-                positive = error_values > 0
-                axis.semilogy(
-                    orbits_elapsed[positive],
-                    error_values[positive],
-                    color=color,
-                    label=f"dt = {dt} s",
-                )
-
-            units = "meters" if error_name == "position" else "m/s"
-            axis.set_title(f"{method_name} {error_name} error")
-            axis.set_xlabel("Elapsed time (orbits)")
-            axis.set_ylabel(f"Error ({units})")
-            axis.set_xlim(0, NUMBER_OF_ORBITS)
-            axis.grid(True)
-            axis.legend()
-
-    figure.suptitle("Numerical propagation error compared with Kepler propagation")
-    figure.tight_layout()
-    figure.savefig("propagation_errors.png", dpi=150)
-    print("Saved graph to propagation_errors.png")
-    plt.show()
+    for index, run in enumerate(runs):
+        values = run[quantity]
+        times = run["orbits"]
+        positive = values > 0  # Log plots cannot display zero.
+        axis.semilogy(times[positive], values[positive],
+                      color=colors[index % len(colors)], label=f"dt = {run['dt']} s")
+    units = "m" if quantity == "position" else "m/s"
+    axis.set_title(f"{model}: {quantity}")
+    axis.set_xlabel("Elapsed time (initial orbital periods)")
+    axis.set_ylabel(f"Difference from reference ({units})")
+    axis.set_xlim(0, number_of_orbits)
+    axis.grid(True)
+    axis.legend(fontsize=9, loc="lower right")
 
 
-def main():
+def plot_method(method, without_j2, with_j2, reference_stable, number_of_orbits):
+    figure, axes = plt.subplots(2, 2, figsize=(12, 9), sharey="col", layout="constrained")
+    plot_panel(axes[0, 0], without_j2, "position", "Without J2", number_of_orbits)
+    plot_panel(axes[0, 1], without_j2, "velocity", "Without J2", number_of_orbits)
+    plot_panel(axes[1, 0], with_j2, "position", "With J2", number_of_orbits)
+    plot_panel(axes[1, 1], with_j2, "velocity", "With J2", number_of_orbits)
+    title = f"{method}: accuracy with and without J2"
+    if not reference_stable:
+        title += "\nJ2 reference stability check failed"
+    figure.suptitle(title, linespacing=1.5)
+    return figure
+
+
+def kepler_reference(times):
+    # Keep only arrays for the full reference; create result dictionaries in chunks.
+    positions = np.empty((len(times), 3))
+    velocities = np.empty((len(times), 3))
+    for start in range(0, len(times), REFERENCE_CHUNK_SIZE):
+        stop = min(start + REFERENCE_CHUNK_SIZE, len(times))
+        reference = propagate_kepl(times[start:stop])
+        for offset, result in enumerate(reference):
+            positions[start + offset] = result["r_eci"]
+            velocities[start + offset] = result["v_eci"]
+        del reference
+    return positions, velocities
+
+
+def main(number_of_orbits=NUMBER_OF_ORBITS, step_sizes=TIME_STEPS,
+         include_j2=INCLUDE_J2, show=True):
+    if not np.isfinite(number_of_orbits) or number_of_orbits <= 0:
+        raise ValueError("Orbit count must be finite and positive")
+    if len(step_sizes) == 0:
+        raise ValueError("Provide at least one time step")
+    for dt in step_sizes:
+        if not np.isfinite(dt) or dt <= 0:
+            raise ValueError("Time steps must be finite and positive")
     orbital_period = period(constants.a, constants.mu)
-    total_time = NUMBER_OF_ORBITS * orbital_period
-    parameters = {
-        "a_value": constants.a,
-        "e_value": constants.e,
-        "mu_value": constants.mu,
-        "initial_true_anomaly": constants.f0,
-        "inc": constants.inc,
-        "raan": constants.raan,
-        "argp": constants.argp,
-    }
+    total_time = number_of_orbits * orbital_period
+    rk4_without_j2 = []
+    rk4_with_j2 = []
+    rk45_without_j2 = []
+    rk45_with_j2 = []
+    reference_stable = True
 
-    errors = {"RK4": {"position": [], "velocity": []},
-              "RK45": {"position": [], "velocity": []}}
-    orbits_elapsed_values = []
+    print(f"Comparing propagation over {number_of_orbits} initial orbital periods.")
+    print("Without J2: Kepler reference.")
+    if include_j2:
+        print(f"With J2: RK45 reference, rtol={REFERENCE_RTOL}, atol={REFERENCE_ATOL}, "
+              f"max_step={REFERENCE_MAX_STEP} s", flush=True)
 
-    print(f"Orbit period: {orbital_period:.2f} seconds")
-    print(f"Comparing propagation over {NUMBER_OF_ORBITS} orbits.\n")
-    print("Method   dt | position final/max | velocity final/max")
+    models = [False]
+    if include_j2:
+        models.append(True)
+    for use_j2 in models:
+        model = "With J2" if use_j2 else "Without J2"
+        print(f"\n--- {model} ---", flush=True)
+        for dt in step_sizes:
+            times = np.array([0] + time_steps(total_time, step=dt))
+            print(f"Running the reference for dt={dt} s output times...", flush=True)
+            if use_j2:
+                reference = propagate_rk45(
+                    times, include_j2=True, max_step=REFERENCE_MAX_STEP,
+                    rtol=REFERENCE_RTOL, atol=REFERENCE_ATOL,
+                )
+                reference_positions = np.array([result["r_eci"] for result in reference])
+                reference_velocities = np.array([result["v_eci"] for result in reference])
+                del reference
+            else:
+                reference_positions, reference_velocities = kepler_reference(times)
 
-    for dt in TIME_STEPS:
-        times = make_times(total_time, dt)
-        orbits_elapsed = times / orbital_period
-        orbits_elapsed_values.append(orbits_elapsed)
+            for method in ["RK4", "RK45"]:
+                print(f"Running {method} {model.lower()}, dt={dt} s...", flush=True)
+                if method == "RK45":
+                    results = propagate_rk45(times, include_j2=use_j2, max_step=dt)
+                else:
+                    results = propagate_rk4(times, include_j2=use_j2)
+                position_errors, velocity_errors = calculate_errors(
+                    results, times, reference_positions, reference_velocities
+                )
+                del results
+                run = {"dt": dt, "orbits": times / orbital_period,
+                       "position": position_errors, "velocity": velocity_errors}
+                if method == "RK4":
+                    if use_j2:
+                        rk4_with_j2.append(run)
+                    else:
+                        rk4_without_j2.append(run)
+                else:
+                    if use_j2:
+                        rk45_with_j2.append(run)
+                    else:
+                        rk45_without_j2.append(run)
+                print_summary(method, dt, position_errors, velocity_errors)
+                if method == "RK4" and dt == min(step_sizes):
+                    smallest_rk4_position_error = max(position_errors)
+                    smallest_rk4_velocity_error = max(velocity_errors)
 
-        for method_name, propagate in [
-            ("RK4", propagate_rk4),
-            ("RK45", propagate_rk45),
-        ]:
-            position_errors, velocity_errors = compare_one_run(
-                method_name, propagate, times, dt, parameters
-            )
-            errors[method_name]["position"].append(position_errors)
-            errors[method_name]["velocity"].append(velocity_errors)
-            print_error_summary(
-                method_name, dt, position_errors, velocity_errors
-            )
-
-    print(
-        "\nRK4 uses fixed steps. RK45 chooses its own steps up to the dt limit; "
-        "it can take smaller steps when its tolerances require them. "
-        "Similar RK45 curves can happen when those tolerances already require "
-        "steps smaller than the limit."
-    )
-    plot_errors(orbits_elapsed_values, errors)
+            if use_j2 and dt == min(step_sizes):
+                print("Checking J2 reference with half the maximum step...", flush=True)
+                refined = propagate_rk45(
+                    times, include_j2=True, max_step=REFERENCE_MAX_STEP / 2,
+                    rtol=REFERENCE_RTOL, atol=REFERENCE_ATOL,
+                )
+                position_changes, velocity_changes = calculate_errors(
+                    refined, times, reference_positions, reference_velocities
+                )
+                del refined
+                print_summary("Ref", REFERENCE_MAX_STEP / 2, position_changes, velocity_changes)
+                reference_stable = (
+                    max(position_changes) < 0.01 * smallest_rk4_position_error
+                    and max(velocity_changes) < 0.01 * smallest_rk4_velocity_error
+                )
+                if reference_stable:
+                    print("Reference check PASSED: changes are below 1% of the "
+                          "smallest-step RK4 maximum differences.", flush=True)
+                else:
+                    print("Reference check FAILED: changes are too large to resolve "
+                          "the smallest-step RK4 differences reliably.", flush=True)
+            del reference_positions, reference_velocities
+    print("\nRK4 uses fixed steps. For RK45, dt limits the internal step; "
+          "its tolerances may require smaller steps.")
+    if include_j2:
+        print("With J2, these are differences from a numerical reference, not exact errors.")
+    if include_j2:
+        rk4_figure = plot_method("RK4", rk4_without_j2, rk4_with_j2, reference_stable, number_of_orbits)
+        rk45_figure = plot_method("RK45", rk45_without_j2, rk45_with_j2, reference_stable, number_of_orbits)
+        # Share position scales across figures, and velocity scales separately.
+        rk45_figure.axes[0].sharey(rk4_figure.axes[0])
+        rk45_figure.axes[1].sharey(rk4_figure.axes[1])
+        rk4_figure.savefig("rk4_j2_comparison.png", dpi=150)
+        rk45_figure.savefig("rk45_j2_comparison.png", dpi=150)
+        figures = [rk4_figure, rk45_figure]
+        print("Saved rk4_j2_comparison.png and rk45_j2_comparison.png")
+    else:
+        figure, axes = plt.subplots(2, 2, figsize=(11, 8), sharey="col", layout="constrained")
+        plot_panel(axes[0, 0], rk4_without_j2, "position", "RK4", number_of_orbits)
+        plot_panel(axes[0, 1], rk4_without_j2, "velocity", "RK4", number_of_orbits)
+        plot_panel(axes[1, 0], rk45_without_j2, "position", "RK45", number_of_orbits)
+        plot_panel(axes[1, 1], rk45_without_j2, "velocity", "RK45", number_of_orbits)
+        figure.suptitle("Numerical propagation error compared with Kepler propagation")
+        figure.savefig("propagation_errors.png", dpi=150)
+        figures = [figure]
+        print("Saved propagation_errors.png")
+    if show:
+        plt.show()
+    return figures
 
 
 if __name__ == "__main__":
