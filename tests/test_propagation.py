@@ -155,8 +155,13 @@ def test_invalid_orbit_is_rejected(a, e, mu):
 def test_rk4_matches_kepler_and_improves_with_smaller_steps():
     # A custom mu also checks that both the initial state and ODE use it.
     parameters = dict(
-        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
-        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+        a_value=9_000_000.0,
+        e_value=0.3,
+        mu_value=2e14,
+        initial_true_anomaly=0.7,
+        inc=0.8,
+        raan=0.4,
+        argp=1.1,
     )
     T = period(parameters["a_value"], parameters["mu_value"])
     errors = []
@@ -181,8 +186,13 @@ def test_rk4_rejects_invalid_times(times):
 
 def test_rk45_matches_kepler_at_sparse_output_times():
     parameters = dict(
-        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
-        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+        a_value=9_000_000.0,
+        e_value=0.3,
+        mu_value=2e14,
+        initial_true_anomaly=0.7,
+        inc=0.8,
+        raan=0.4,
+        argp=1.1,
     )
     T = period(parameters["a_value"], parameters["mu_value"])
     # Large output intervals should still work with adaptive internal steps.
@@ -207,17 +217,20 @@ def test_rk45_empty_and_initial_time():
 @pytest.mark.parametrize("inc", [np.radians(40), np.radians(100)])
 def test_rk4_converges_to_rk45_with_j2(inc):
     parameters = dict(
-        a_value=9_000_000.0, e_value=0.2, mu_value=2e14,
-        initial_true_anomaly=0.7, inc=inc, raan=0.4, argp=1.1,
+        a_value=9_000_000.0,
+        e_value=0.2,
+        mu_value=2e14,
+        initial_true_anomaly=0.7,
+        inc=inc,
+        raan=0.4,
+        argp=1.1,
     )
     T = period(parameters["a_value"], parameters["mu_value"])
     errors = []
     for steps_per_orbit in [600, 1200]:
         times = np.linspace(0, 2 * T, 2 * steps_per_orbit + 1)
         rk4 = propagate_rk4(times, include_j2=True, **parameters)
-        rk45 = propagate_rk45(
-            times, include_j2=True, max_step=T / 1200, **parameters
-        )
+        rk45 = propagate_rk45(times, include_j2=True, max_step=T / 1200, **parameters)
         position_errors = []
         for actual, expected in zip(rk4, rk45):
             assert actual["time"] == expected["time"]
@@ -233,20 +246,18 @@ def test_rk4_converges_to_rk45_with_j2(inc):
     assert np.linalg.norm(rk45[-1]["r_eci"] - two_body["r_eci"]) > 100
 
 
-def test_rk45_max_step_and_tolerances_are_forwarded_and_keep_accuracy(monkeypatch):
-    from orbit import propagation
+def test_rk45_options_match_direct_scipy_and_keep_accuracy():
+    from scipy.integrate import solve_ivp
+    from orbit.orbit import PQW_to_ECI_transformation, two_body_ode
 
-    original_solve_ivp = propagation.solve_ivp
-    received_options = {}
-
-    def check_max_step(*args, **kwargs):
-        received_options.update(kwargs)
-        return original_solve_ivp(*args, **kwargs)
-
-    monkeypatch.setattr(propagation, "solve_ivp", check_max_step)
     parameters = dict(
-        a_value=9_000_000.0, e_value=0.3, mu_value=2e14,
-        initial_true_anomaly=0.7, inc=0.8, raan=0.4, argp=1.1,
+        a_value=9_000_000.0,
+        e_value=0.3,
+        mu_value=2e14,
+        initial_true_anomaly=0.7,
+        inc=0.8,
+        raan=0.4,
+        argp=1.1,
     )
     T = period(parameters["a_value"], parameters["mu_value"])
     times = [0, T / 4, T]
@@ -254,9 +265,33 @@ def test_rk45_max_step_and_tolerances_are_forwarded_and_keep_accuracy(monkeypatc
     numerical = propagate_rk45(times, max_step=30, rtol=1e-12, atol=1e-10, **parameters)
     kepler = propagate_kepl(times, **parameters)
 
-    assert received_options["max_step"] == 30
-    assert received_options["rtol"] == 1e-12
-    assert received_options["atol"] == 1e-10
+    # Run SciPy directly with the same initial state and requested options.
+    r, v = PQW_to_ECI_transformation(
+        parameters["initial_true_anomaly"],
+        a=parameters["a_value"],
+        e=parameters["e_value"],
+        mu=parameters["mu_value"],
+        inc=parameters["inc"],
+        raan=parameters["raan"],
+        argp=parameters["argp"],
+    )
+    solution = solve_ivp(
+        two_body_ode,
+        (0, T),
+        np.concatenate((r, v)),
+        args=(parameters["mu_value"],),
+        method="RK45",
+        t_eval=times,
+        max_step=30,
+        rtol=1e-12,
+        atol=1e-10,
+    )
+    assert solution.success
+    for index, result in enumerate(numerical):
+        np.testing.assert_array_equal(result["r_eci"], solution.y[:3, index])
+        np.testing.assert_array_equal(result["v_eci"], solution.y[3:, index])
+
+    # Kepler provides an independent check of the physical accuracy.
     for actual, expected in zip(numerical, kepler):
         assert np.linalg.norm(actual["r_eci"] - expected["r_eci"]) < 1.0
         assert np.linalg.norm(actual["v_eci"] - expected["v_eci"]) < 0.001

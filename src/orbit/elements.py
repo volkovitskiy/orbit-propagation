@@ -15,8 +15,14 @@ def orbital_elements_from_state(position, velocity, mu=constants.mu):
     """
     r = np.asarray(position, dtype=float)
     v = np.asarray(velocity, dtype=float)
-    if (r.shape != (3,) or v.shape != (3,) or not np.all(np.isfinite(r))
-            or not np.all(np.isfinite(v)) or not np.isfinite(mu) or mu <= 0):
+    if (
+        r.shape != (3,)
+        or v.shape != (3,)
+        or not np.all(np.isfinite(r))
+        or not np.all(np.isfinite(v))
+        or not np.isfinite(mu)
+        or mu <= 0
+    ):
         raise ValueError("Expected finite 3D state vectors and positive mu")
     radius = np.linalg.norm(r)
     h = np.cross(r, v)
@@ -52,5 +58,11 @@ def orbital_elements_from_state(position, velocity, mu=constants.mu):
                 np.dot(node, e_vector),
             ) % (2 * np.pi)
 
-    return {"a": a, "e": e, "inc": inc, "raan": raan, "argp": argp,
-            "true_anomaly": true_anomaly}
+    return {
+        "a": a,
+        "e": e,
+        "inc": inc,
+        "raan": raan,
+        "argp": argp,
+        "true_anomaly": true_anomaly,
+    }

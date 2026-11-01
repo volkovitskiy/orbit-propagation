@@ -1,35 +1,38 @@
+from . import initial_conditions
 import numpy as np
 
 from .rotations import rotation_x, rotation_z
 from . import constants as c
-from .J2 import j2_acceleration
+from .j2_gravity import j2_acceleration
 
 
-def period(a=c.a, mu=c.mu):
+def period(a=initial_conditions.a, mu=c.mu):
     return 2 * np.pi * np.sqrt(a**3 / mu)
 
 
-def distance(a, true_anomaly_value, e=c.e):
+def distance(a, true_anomaly_value, e=initial_conditions.e):
     p = semi_latus_rectum(a, e)
     return p / (1 + e * np.cos(true_anomaly_value))
 
 
-def speed(distance_value, a=c.a, mu=c.mu):
+def speed(distance_value, a=initial_conditions.a, mu=c.mu):
     return np.sqrt(mu * (2 / distance_value - 1 / a))
 
 
-def semi_latus_rectum(a, e=c.e):
+def semi_latus_rectum(a, e=initial_conditions.e):
     return a * (1 - e**2)
 
 
-def r_perifocal(true_anomaly_value, a=c.a, e=c.e):
+def r_perifocal(true_anomaly_value, a=initial_conditions.a, e=initial_conditions.e):
     """Position in the orbital plane, in meters; angle is in radians."""
     f = true_anomaly_value
     r = distance(a, f, e)
     return r * np.array([np.cos(f), np.sin(f), 0])
 
 
-def v_perifocal(true_anomaly_value, a=c.a, e=c.e, mu=c.mu):
+def v_perifocal(
+    true_anomaly_value, a=initial_conditions.a, e=initial_conditions.e, mu=c.mu
+):
     """Velocity in the orbital plane, in m/s; angle is in radians."""
     p = semi_latus_rectum(a, e=e)
     f = true_anomaly_value
@@ -37,7 +40,13 @@ def v_perifocal(true_anomaly_value, a=c.a, e=c.e, mu=c.mu):
 
 
 def PQW_to_ECI_transformation(
-    true_anomaly_value, a=c.a, e=c.e, mu=c.mu, inc=c.inc, raan=c.raan, argp=c.argp
+    true_anomaly_value,
+    a=initial_conditions.a,
+    e=initial_conditions.e,
+    mu=c.mu,
+    inc=initial_conditions.inc,
+    raan=initial_conditions.raan,
+    argp=initial_conditions.argp,
 ):
     """Return ECI position (meters) and velocity (m/s); angles are radians."""
     r_pqw = r_perifocal(true_anomaly_value, a=a, e=e)

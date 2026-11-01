@@ -19,10 +19,12 @@ def test_relative_conservation_errors_keep_energy_sign_and_use_h_magnitude():
     mu = radius * velocity**2  # The initial state is circular.
     results = []
     for factor in [1, 1.01, 0.99]:
-        results.append({
-            "r_eci": np.array([radius, 0, 0]),
-            "v_eci": np.array([0, factor * velocity, 0]),
-        })
+        results.append(
+            {
+                "r_eci": np.array([radius, 0, 0]),
+                "v_eci": np.array([0, factor * velocity, 0]),
+            }
+        )
     energy_errors, momentum_errors = conservation_errors(results, mu=mu)
     np.testing.assert_allclose(energy_errors, [0, 0.0201, -0.0199], atol=1e-14)
     np.testing.assert_allclose(momentum_errors, [0, 0.01, 0.01], atol=1e-14)
@@ -34,8 +36,14 @@ def test_recovered_elements_match_initial_orbit_at_different_phases(inc):
     raan, argp = 5.4, 4.3
     T = period(a, mu)
     results = propagate_kepl(
-        [0, T / 4, T / 2, T, 2.3 * T], a_value=a, e_value=e,
-        mu_value=mu, initial_true_anomaly=0.7, inc=inc, raan=raan, argp=argp,
+        [0, T / 4, T / 2, T, 2.3 * T],
+        a_value=a,
+        e_value=e,
+        mu_value=mu,
+        initial_true_anomaly=0.7,
+        inc=inc,
+        raan=raan,
+        argp=argp,
     )
     for result in results:
         elements = orbital_elements_from_state(result["r_eci"], result["v_eci"], mu=mu)
@@ -44,7 +52,9 @@ def test_recovered_elements_match_initial_orbit_at_different_phases(inc):
         assert elements["inc"] == pytest.approx(inc, abs=1e-12)
         assert elements["raan"] == pytest.approx(raan, abs=1e-12)
         assert elements["argp"] == pytest.approx(argp, abs=1e-12)
-        difference = (elements["true_anomaly"] - result["true_anomaly"] + np.pi) % (2 * np.pi) - np.pi
+        difference = (elements["true_anomaly"] - result["true_anomaly"] + np.pi) % (
+            2 * np.pi
+        ) - np.pi
         assert difference == pytest.approx(0, abs=1e-12)
         assert 0 <= elements["true_anomaly"] < 2 * np.pi
 
@@ -86,8 +96,12 @@ def test_element_history_unwraps_raan_without_changing_perigee_branch():
     results = []
     for raan, argp in [(359, 269), (0, 270), (1, 271)]:
         r, v = PQW_to_ECI_transformation(
-            0.7, a=9_000_000, e=0.2, inc=0.7,
-            raan=np.radians(raan), argp=np.radians(argp),
+            0.7,
+            a=9_000_000,
+            e=0.2,
+            inc=0.7,
+            raan=np.radians(raan),
+            argp=np.radians(argp),
         )
         results.append({"r_eci": r, "v_eci": v})
     history = element_history(results)

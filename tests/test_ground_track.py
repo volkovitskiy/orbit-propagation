@@ -66,8 +66,13 @@ def test_geostationary_two_body_orbit_has_fixed_ground_track():
     a = (constants.mu / constants.earth_rotation_rate**2) ** (1 / 3)
     T = period(a, constants.mu)
     results = propagate_kepl(
-        np.linspace(0, T, 25), a_value=a, e_value=0,
-        initial_true_anomaly=np.radians(30), inc=0, raan=0, argp=0,
+        np.linspace(0, T, 25),
+        a_value=a,
+        e_value=0,
+        initial_true_anomaly=np.radians(30),
+        inc=0,
+        raan=0,
+        argp=0,
     )
     for result in results:
         latitude, longitude = eci_to_lat_lon(result["r_eci"], result["time"])
@@ -78,8 +83,13 @@ def test_geostationary_two_body_orbit_has_fixed_ground_track():
 def test_inclined_orbit_latitude_range_and_longitude_wrapping():
     T = period(7_000_000, constants.mu)
     results = propagate_kepl(
-        np.linspace(0, T, 101), a_value=7_000_000, e_value=0,
-        initial_true_anomaly=0, inc=np.radians(40), raan=0, argp=0,
+        np.linspace(0, T, 101),
+        a_value=7_000_000,
+        e_value=0,
+        initial_true_anomaly=0,
+        inc=np.radians(40),
+        raan=0,
+        argp=0,
     )
     latitudes = []
     for result in results:

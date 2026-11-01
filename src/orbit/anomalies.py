@@ -1,8 +1,9 @@
+from . import initial_conditions
 import numpy as np
 from . import constants
 
 
-def initial_eccentric_anomaly(initial_true_anomaly, e=constants.e):
+def initial_eccentric_anomaly(initial_true_anomaly, e=initial_conditions.e):
     E0 = 2 * np.arctan2(
         np.sqrt(1 - e) * np.sin(initial_true_anomaly / 2),
         np.sqrt(1 + e) * np.cos(initial_true_anomaly / 2),
@@ -10,7 +11,9 @@ def initial_eccentric_anomaly(initial_true_anomaly, e=constants.e):
     return E0
 
 
-def initial_mean_anomaly(e=constants.e, initial_true_anomaly=constants.f0):
+def initial_mean_anomaly(
+    e=initial_conditions.e, initial_true_anomaly=initial_conditions.f0
+):
     E0 = initial_eccentric_anomaly(initial_true_anomaly, e=e)
     return E0 - e * np.sin(E0)
 
@@ -21,16 +24,16 @@ def mean_motion(a, mu=constants.mu):
 
 def mean_anomaly(
     time_value,
-    a=constants.a,
+    a=initial_conditions.a,
     mu=constants.mu,
-    e=constants.e,
-    initial_true_anomaly=constants.f0,
+    e=initial_conditions.e,
+    initial_true_anomaly=initial_conditions.f0,
 ):
     M0 = initial_mean_anomaly(e=e, initial_true_anomaly=initial_true_anomaly)
     return M0 + mean_motion(a, mu) * time_value
 
 
-def eccentric_anomaly(mean_anomaly_value, e=constants.e):
+def eccentric_anomaly(mean_anomaly_value, e=initial_conditions.e):
     mean_anomaly_value = mean_anomaly_value % (2 * np.pi)
     E = mean_anomaly_value if e < 0.8 else np.pi
     for _ in range(100):
@@ -43,7 +46,7 @@ def eccentric_anomaly(mean_anomaly_value, e=constants.e):
     raise RuntimeError("Kepler solver did not converge")
 
 
-def true_anomaly(eccentric_anomaly_value, e=constants.e):
+def true_anomaly(eccentric_anomaly_value, e=initial_conditions.e):
     f = 2 * np.arctan2(
         np.sqrt(1 + e) * np.sin(eccentric_anomaly_value / 2),
         np.sqrt(1 - e) * np.cos(eccentric_anomaly_value / 2),

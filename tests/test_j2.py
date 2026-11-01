@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from orbit import constants, propagate_rk4
-from orbit.J2 import argp_dot, raan_dot
+from orbit.j2_gravity import argp_dot, raan_dot
 from orbit.orbit import period
 
 
@@ -19,10 +19,10 @@ def test_j2_rate_helpers_match_secular_formulas(inclination):
     inc = np.radians(inclination)
     n = np.sqrt(mu / a**3)
     p = a * (1 - e**2)
-    factor = constants.J2 * n * (constants.earth_radius / p)**2
+    factor = constants.J2 * n * (constants.earth_radius / p) ** 2
 
     expected_raan_rate = -1.5 * factor * np.cos(inc)
-    expected_argp_rate = 0.75 * factor * (5 * np.cos(inc)**2 - 1)
+    expected_argp_rate = 0.75 * factor * (5 * np.cos(inc) ** 2 - 1)
 
     assert raan_dot(a=a, e=e, mu=mu, inc=inc) == pytest.approx(
         expected_raan_rate, rel=1e-12, abs=0
@@ -59,10 +59,12 @@ def j2_orbit(request):
         e_vector = np.cross(v, h) / parameters["mu_value"] - r / np.linalg.norm(r)
 
         raan_values.append(np.arctan2(node[1], node[0]))
-        argp_values.append(np.arctan2(
-            np.dot(np.cross(node, e_vector), h / np.linalg.norm(h)),
-            np.dot(node, e_vector),
-        ))
+        argp_values.append(
+            np.arctan2(
+                np.dot(np.cross(node, e_vector), h / np.linalg.norm(h)),
+                np.dot(node, e_vector),
+            )
+        )
 
     # Remove artificial jumps at +/- pi before fitting a long-term trend.
     return (
@@ -76,8 +78,10 @@ def j2_orbit(request):
 def test_j2_raan_history_and_drift_match_secular_prediction(j2_orbit):
     parameters, times, raan_values, _ = j2_orbit
     predicted_rate = raan_dot(
-        a=parameters["a_value"], e=parameters["e_value"],
-        mu=parameters["mu_value"], inc=parameters["inc"],
+        a=parameters["a_value"],
+        e=parameters["e_value"],
+        mu=parameters["mu_value"],
+        inc=parameters["inc"],
     )
     predicted_raan = parameters["raan"] + predicted_rate * times
     measured_rate = np.polyfit(times, raan_values, 1)[0]
@@ -91,8 +95,10 @@ def test_j2_raan_history_and_drift_match_secular_prediction(j2_orbit):
 def test_j2_perigee_history_and_drift_match_secular_prediction(j2_orbit):
     parameters, times, _, argp_values = j2_orbit
     predicted_rate = argp_dot(
-        a=parameters["a_value"], e=parameters["e_value"],
-        mu=parameters["mu_value"], inc=parameters["inc"],
+        a=parameters["a_value"],
+        e=parameters["e_value"],
+        mu=parameters["mu_value"],
+        inc=parameters["inc"],
     )
     predicted_argp = parameters["argp"] + predicted_rate * times
     measured_rate = np.polyfit(times, argp_values, 1)[0]

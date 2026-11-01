@@ -11,8 +11,16 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, eci_to_lat_lon, greenwich_angle, period, propagate_rk45, time_steps
+from orbit import initial_conditions
 
+from orbit import (
+    constants,
+    eci_to_lat_lon,
+    greenwich_angle,
+    period,
+    propagate_rk45,
+    time_steps,
+)
 
 # Single track: show all orbits. Comparison: show the final orbit after several days.
 COMPARE_J2 = False
@@ -23,7 +31,9 @@ INCLUDE_J2 = True  # used for the single track
 START_TIME = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
 
 
-def plot_track(axis, results, initial_earth_angle, first_time, label, color, line_style):
+def plot_track(
+    axis, results, initial_earth_angle, first_time, label, color, line_style
+):
     latitudes = []
     longitudes = []
     for result in results:
@@ -39,18 +49,38 @@ def plot_track(axis, results, initial_earth_angle, first_time, label, color, lin
     start = 0
     for index in range(1, len(longitudes)):
         if abs(longitudes[index] - longitudes[index - 1]) > 180:
-            axis.plot(longitudes[start:index], latitudes[start:index],
-                      color=color, linestyle=line_style, transform=projection, zorder=3)
+            axis.plot(
+                longitudes[start:index],
+                latitudes[start:index],
+                color=color,
+                linestyle=line_style,
+                transform=projection,
+                zorder=3,
+            )
             start = index
-    axis.plot(longitudes[start:], latitudes[start:], label=label,
-              color=color, linestyle=line_style, transform=projection, zorder=3)
+    axis.plot(
+        longitudes[start:],
+        latitudes[start:],
+        label=label,
+        color=color,
+        linestyle=line_style,
+        transform=projection,
+        zorder=3,
+    )
     return longitudes, latitudes
 
 
-def main(compare_j2=COMPARE_J2, number_of_orbits=NUMBER_OF_ORBITS,
-         number_of_days=NUMBER_OF_DAYS, time_step=TIME_STEP,
-         include_j2=INCLUDE_J2, start_time=START_TIME, show=True):
-    orbital_period = period(constants.a, constants.mu)
+def main(
+    compare_j2=COMPARE_J2,
+    number_of_orbits=NUMBER_OF_ORBITS,
+    number_of_days=NUMBER_OF_DAYS,
+    time_step=TIME_STEP,
+    include_j2=INCLUDE_J2,
+    start_time=START_TIME,
+    show=True,
+):
+    Path("figures").mkdir(exist_ok=True)
+    orbital_period = period(initial_conditions.a, constants.mu)
     if compare_j2:
         total_time = number_of_days * 86400
         first_time = max(0, total_time - orbital_period)
@@ -94,24 +124,45 @@ def main(compare_j2=COMPARE_J2, number_of_orbits=NUMBER_OF_ORBITS,
         )
         del results
         if compare_j2:
-            axis.scatter(longitudes[-1], latitudes[-1], color=color,
-                         transform=projection, zorder=4)
+            axis.scatter(
+                longitudes[-1],
+                latitudes[-1],
+                color=color,
+                transform=projection,
+                zorder=4,
+            )
         else:
-            axis.scatter(longitudes[0], latitudes[0], color="green", label="Start",
-                         transform=projection, zorder=4)
-            axis.scatter(longitudes[-1], latitudes[-1], color="red", label="End",
-                         transform=projection, zorder=4)
+            axis.scatter(
+                longitudes[0],
+                latitudes[0],
+                color="green",
+                label="Start",
+                transform=projection,
+                zorder=4,
+            )
+            axis.scatter(
+                longitudes[-1],
+                latitudes[-1],
+                color="red",
+                label="End",
+                transform=projection,
+                zorder=4,
+            )
 
     if compare_j2:
-        title = (f"Effect of J2 on the ground track (RK45 for both)\n"
-                 f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC\n"
-                 f"Final {(total_time - first_time) / 3600:.0f} hours "
-                 f"of the {number_of_days:g}-day propagation (dots mark endpoints)")
+        title = (
+            f"Effect of J2 on the ground track (RK45 for both)\n"
+            f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC\n"
+            f"Final {(total_time - first_time) / 3600:.0f} hours "
+            f"of the {number_of_days:g}-day propagation (dots mark endpoints)"
+        )
         filename = "j2_ground_track_comparison.png"
         longitude_spacing = 60
     else:
-        title = (f"{label} ground track - {number_of_orbits:g} orbits (RK45)\n"
-                 f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC")
+        title = (
+            f"{label} ground track - {number_of_orbits:g} orbits (RK45)\n"
+            f"Start: {utc_start:%Y-%m-%d %H:%M:%S} UTC"
+        )
         filename = "ground_track.png"
         longitude_spacing = 30
     axis.set_title(title, linespacing=1.5, pad=14)
@@ -121,8 +172,8 @@ def main(compare_j2=COMPARE_J2, number_of_orbits=NUMBER_OF_ORBITS,
     axis.set_ylabel("Latitude (degrees, north positive)")
     axis.grid(True)
     axis.legend(loc="upper right")
-    figure.savefig(filename, dpi=150)
-    print(f"Saved {filename}")
+    figure.savefig(Path("figures") / filename, dpi=150)
+    print(f"Saved figures/{filename}")
     if show:
         plt.show()
     return figure

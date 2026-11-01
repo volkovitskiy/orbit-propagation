@@ -45,11 +45,12 @@ run. Internet access is needed for that download; later runs use the cache.
 
 Run these commands from the project directory. Each script opens a figure;
 close the figure window to finish the script. Saved PNG files are written
-to the current working directory and overwritten when the script runs again.
+to `figures/` inside the current working directory and overwritten when the
+script runs again. Run from the repository root to keep all figures together.
 
 | Command | What it shows | Saved figure |
 |---|---|---|
-| `python examples/example_usage.py` | One Kepler orbit in 3D and example state vectors | Display only |
+| `python examples/plot_orbit.py` | One Kepler orbit in 3D and example state vectors | `orbit.png` |
 | `python examples/compare_propagation.py` | Two-body RK4 and RK45 errors against Kepler | `propagation_errors.png` |
 | `python examples/compare_j2_propagation.py` | Separate RK4 and RK45 figures comparing accuracy with and without J2 | `rk4_j2_comparison.png`, `rk45_j2_comparison.png` |
 | `python examples/plot_conservation.py` | Relative two-body energy and angular-momentum errors for RK4 and RK45 | `conservation_errors.png` |
@@ -135,7 +136,7 @@ python examples/plot_conservation.py
 This uses the pure two-body model for both RK4 and RK45. Defaults are
 `NUMBER_OF_ORBITS = 100` and `TIME_STEP = 60` seconds, editable at the top.
 The RK45 maximum step equals `TIME_STEP`; the orbital elements come from
-`constants.py`. Both runs start at time zero and propagate continuously to
+`initial_conditions.py`. Both runs start at time zero and propagate continuously to
 the exact final time.
 
 For each state, the script calculates specific orbital energy
@@ -191,7 +192,7 @@ python examples/plot_j2_divergence.py
 This runs RK45 twice from identical initial conditions: once with two-body
 gravity and once with J2 enabled. Edit `NUMBER_OF_DAYS` (default 7) and
 `TIME_STEP` (default 60 seconds) at the top. Orbital elements come from
-`constants.py`. Both runs integrate continuously at matching output times,
+`initial_conditions.py`. Both runs integrate continuously at matching output times,
 including time zero and the exact final time, with `max_step=TIME_STEP`.
 
 The plotted value is `np.linalg.norm(r_j2 - r_two_body) / 1000`, in kilometers,
@@ -269,9 +270,9 @@ orientation; it does not retrieve a satellite's real orbit.
 After installation, a simple propagation looks like this:
 
 ```python
-from orbit import constants, period, time_steps, propagate_kepl
+from orbit import constants, initial_conditions, period, time_steps, propagate_kepl
 
-T = period(constants.a, constants.mu)
+T = period(initial_conditions.a, constants.mu)
 times = [0] + time_steps(T, step=60)
 results = propagate_kepl(times)
 
@@ -283,10 +284,11 @@ print(results[0]["v_eci"])  # Velocity in m/s.
 when you want the initial state in the output.
 
 All three propagators accept `time_values` (elapsed seconds) and these
-optional orbital arguments, whose defaults come from `constants.py`:
+optional orbital arguments, whose orbit defaults come from `initial_conditions.py`
+and gravitational parameter comes from `constants.py`:
 `a_value`, `e_value`, `mu_value`, `initial_true_anomaly`, `inc`, `raan`, `argp`.
 Use meters, seconds, and radians. The initial true anomaly (`f0` in the
-constants) specifies the position along the orbit at time zero.
+initial conditions) specifies the position along the orbit at time zero.
 
 | Function | Model and additional options |
 |---|---|
@@ -333,8 +335,9 @@ Other useful functions:
 
 ## Default Orbit
 
-Edit `src/orbit/constants.py` before running a script to change the shared
-defaults. The analytical J2 validation example instead defines its test
+Edit `src/orbit/initial_conditions.py` before running a script to change the
+default orbit. Earth parameters are kept separately in `src/orbit/constants.py`.
+Choose integration timesteps in each example using `TIME_STEP` or `TIME_STEPS`. The analytical J2 validation example instead defines its test
 orbit at the top of its own file.
 
 | Parameter | Current value |
@@ -346,7 +349,7 @@ orbit at the top of its own file.
 | Inclination, `inc` | 63.4° |
 | RAAN, `raan` | 30° |
 | Argument of perigee, `argp` | 270° |
-| Default time step, `step` | 60 seconds |
+| Typical example time step, `TIME_STEP` | 60 seconds |
 | Earth radius | 6,378 km |
 | Earth rotation rate | 7.2921150 × 10⁻⁵ rad/s |
 | J2 coefficient | 1.08263 × 10⁻³ |
@@ -357,6 +360,9 @@ the table and plots display kilometers or degrees.
 Reusable calculations live in `src/orbit/analysis.py`: `conservation_errors`,
 `element_history`, and `calculate_errors`. The examples call these functions
 and draw the figures; the tests import the calculations directly.
+
+The scientific report outline is in `report/README.md`. Keep explanations of
+results there and use this README for setup and running the experiments.
 
 ## Tests
 
@@ -377,10 +383,11 @@ the normal test command.
 
 ```text
 src/orbit/
-    constants.py       Shared orbit and Earth parameters
+    constants.py       Physical Earth parameters
+    initial_conditions.py  Default example orbital elements
     propagation.py     Kepler, RK4, and RK45 propagators
-    RK4.py             One classical RK4 integration step
-    J2.py              J2 acceleration and analytical average drift rates
+    rk4_integrator.py             One classical RK4 integration step
+    j2_gravity.py              J2 acceleration and analytical average drift rates
     ground_track.py    Greenwich angle and latitude/longitude conversion
     elements.py        Recover instantaneous elements from a state vector
     analysis.py        Conservation errors, element histories, and state errors
@@ -391,6 +398,8 @@ src/orbit/
 examples/              Runnable plots and comparisons
 tests/                 Automated tests
 notebooks/             Notebook experiments
+figures/               Generated PNG plots
+report/                Scientific report outline and future results
 requirements.txt       Dependencies for examples and tests
 pyproject.toml         Package configuration
 ```

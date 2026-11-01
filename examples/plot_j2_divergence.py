@@ -10,15 +10,19 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from orbit import propagate_rk45, time_steps
 
-
-# Edit these settings. Both runs use the initial orbit from constants.py.
+# Edit these settings. Both runs use the initial orbit from initial_conditions.py.
 NUMBER_OF_DAYS = 7
 TIME_STEP = 60  # seconds; output interval and maximum RK45 step
 
 
 def main():
-    if (not np.isfinite(NUMBER_OF_DAYS) or NUMBER_OF_DAYS <= 0
-            or not np.isfinite(TIME_STEP) or TIME_STEP <= 0):
+    Path("figures").mkdir(exist_ok=True)
+    if (
+        not np.isfinite(NUMBER_OF_DAYS)
+        or NUMBER_OF_DAYS <= 0
+        or not np.isfinite(TIME_STEP)
+        or TIME_STEP <= 0
+    ):
         raise ValueError("Duration and time step must be finite and positive")
     times = np.array([0] + time_steps(NUMBER_OF_DAYS * 86400, step=TIME_STEP))
 
@@ -36,21 +40,29 @@ def main():
     maximum_index = np.argmax(position_differences)
     figure, axis = plt.subplots(figsize=(10, 5), layout="constrained")
     axis.plot(elapsed_days, position_differences, color="tab:purple")
-    axis.set_title("ECI position divergence: two-body versus two-body + J2 (RK45)", pad=12)
+    axis.set_title(
+        "ECI position divergence: two-body versus two-body + J2 (RK45)", pad=12
+    )
     axis.set_xlabel("Elapsed time (days)")
     axis.set_ylabel("Position difference (km)")
     axis.set_xlim(0, NUMBER_OF_DAYS)
     axis.set_ylim(bottom=0)
     axis.grid(True)
-    figure.savefig("j2_position_divergence.png", dpi=150)
+    figure.savefig("figures/j2_position_divergence.png", dpi=150)
 
-    print(f"After {NUMBER_OF_DAYS:g} days, the models differ in position by "
-          f"{position_differences[-1]:.3f} km.")
-    print(f"Maximum sampled position difference: {position_differences[maximum_index]:.3f} km "
-          f"at {elapsed_days[maximum_index]:.5f} days.")
-    print("This is the 3D separation between model predictions at matching times, "
-          "not a ground-surface distance or a numerical error estimate.")
-    print("Saved j2_position_divergence.png")
+    print(
+        f"After {NUMBER_OF_DAYS:g} days, the models differ in position by "
+        f"{position_differences[-1]:.3f} km."
+    )
+    print(
+        f"Maximum sampled position difference: {position_differences[maximum_index]:.3f} km "
+        f"at {elapsed_days[maximum_index]:.5f} days."
+    )
+    print(
+        "This is the 3D separation between model predictions at matching times, "
+        "not a ground-surface distance or a numerical error estimate."
+    )
+    print("Saved figures/j2_position_divergence.png")
     plt.show()
 
 

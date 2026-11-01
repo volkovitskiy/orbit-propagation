@@ -58,5 +58,3 @@ def calculate_errors(results, times, reference_positions, reference_velocities):
             result["v_eci"] - reference_velocities[index]
         )
     return position_errors, velocity_errors
-
-

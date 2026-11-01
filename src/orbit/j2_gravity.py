@@ -1,3 +1,4 @@
+from . import initial_conditions
 import numpy as np
 from . import constants as c
 
@@ -13,15 +14,22 @@ def j2_acceleration(position, mu=c.mu, j2=c.J2, earth_radius=c.earth_radius):
     z_ratio_squared = z**2 / radius_squared
 
     factor = 1.5 * j2 * mu * earth_radius**2 / radius**5
-    return factor * np.array([
-        x * (5 * z_ratio_squared - 1),
-        y * (5 * z_ratio_squared - 1),
-        z * (5 * z_ratio_squared - 3),
-    ])
+    return factor * np.array(
+        [
+            x * (5 * z_ratio_squared - 1),
+            y * (5 * z_ratio_squared - 1),
+            z * (5 * z_ratio_squared - 3),
+        ]
+    )
 
 
 def raan_dot(
-    a=c.a, e=c.e, mu=c.mu, inc=c.inc, j2=c.J2, earth_radius=c.earth_radius
+    a=initial_conditions.a,
+    e=initial_conditions.e,
+    mu=c.mu,
+    inc=initial_conditions.inc,
+    j2=c.J2,
+    earth_radius=c.earth_radius,
 ):
     return -(
         (3 / 2)
@@ -31,7 +39,12 @@ def raan_dot(
 
 
 def argp_dot(
-    a=c.a, e=c.e, mu=c.mu, inc=c.inc, j2=c.J2, earth_radius=c.earth_radius
+    a=initial_conditions.a,
+    e=initial_conditions.e,
+    mu=c.mu,
+    inc=initial_conditions.inc,
+    j2=c.J2,
+    earth_radius=c.earth_radius,
 ):
     return -(
         (3 / 2)

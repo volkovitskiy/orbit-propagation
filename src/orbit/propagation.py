@@ -1,8 +1,9 @@
+from . import initial_conditions
 import numpy as np
 from scipy.integrate import solve_ivp
 
 from . import constants
-from .RK4 import rk4_step
+from .rk4_integrator import rk4_step
 from .anomalies import (
     initial_mean_anomaly,
     mean_motion,
@@ -14,13 +15,13 @@ from .orbit import distance, speed, PQW_to_ECI_transformation, two_body_ode
 
 def propagate_kepl(
     time_values,
-    a_value=constants.a,
-    e_value=constants.e,
+    a_value=initial_conditions.a,
+    e_value=initial_conditions.e,
     mu_value=constants.mu,
-    initial_true_anomaly=constants.f0,
-    inc=constants.inc,
-    raan=constants.raan,
-    argp=constants.argp,
+    initial_true_anomaly=initial_conditions.f0,
+    inc=initial_conditions.inc,
+    raan=initial_conditions.raan,
+    argp=initial_conditions.argp,
 ):
     """Propagate at elapsed times in seconds; use meters and radians as inputs.
 
@@ -70,13 +71,13 @@ def propagate_kepl(
 
 def propagate_rk45(
     time_values,
-    a_value=constants.a,
-    e_value=constants.e,
+    a_value=initial_conditions.a,
+    e_value=initial_conditions.e,
     mu_value=constants.mu,
-    initial_true_anomaly=constants.f0,
-    inc=constants.inc,
-    raan=constants.raan,
-    argp=constants.argp,
+    initial_true_anomaly=initial_conditions.f0,
+    inc=initial_conditions.inc,
+    raan=initial_conditions.raan,
+    argp=initial_conditions.argp,
     max_step=np.inf,
     include_j2=False,
     rtol=1e-10,
@@ -141,25 +142,27 @@ def propagate_rk45(
 
     results = []
     for t, state in zip(times, states):
-        results.append({
-            "time": t,
-            "r_eci": state[:3].copy(),
-            "v_eci": state[3:].copy(),
-            "distance": np.linalg.norm(state[:3]),
-            "speed": np.linalg.norm(state[3:]),
-        })
+        results.append(
+            {
+                "time": t,
+                "r_eci": state[:3].copy(),
+                "v_eci": state[3:].copy(),
+                "distance": np.linalg.norm(state[:3]),
+                "speed": np.linalg.norm(state[3:]),
+            }
+        )
     return results
 
 
 def propagate_rk4(
     time_values,
-    a_value=constants.a,
-    e_value=constants.e,
+    a_value=initial_conditions.a,
+    e_value=initial_conditions.e,
     mu_value=constants.mu,
-    initial_true_anomaly=constants.f0,
-    inc=constants.inc,
-    raan=constants.raan,
-    argp=constants.argp,
+    initial_true_anomaly=initial_conditions.f0,
+    inc=initial_conditions.inc,
+    raan=initial_conditions.raan,
+    argp=initial_conditions.argp,
     include_j2=False,
 ):
     """Propagate in ECI using one RK4 step per requested time interval.
@@ -188,11 +191,13 @@ def propagate_rk4(
         dt = next_time - t
         state = rk4_step(derivatives, t, state, dt)
         t = next_time
-        results.append({
-            "time": t,
-            "r_eci": state[:3].copy(),
-            "v_eci": state[3:].copy(),
-            "distance": np.linalg.norm(state[:3]),
-            "speed": np.linalg.norm(state[3:]),
-        })
+        results.append(
+            {
+                "time": t,
+                "r_eci": state[:3].copy(),
+                "v_eci": state[3:].copy(),
+                "distance": np.linalg.norm(state[:3]),
+                "speed": np.linalg.norm(state[3:]),
+            }
+        )
     return results

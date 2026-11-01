@@ -9,8 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from orbit import constants, period, propagate_rk4
-from orbit.J2 import argp_dot, raan_dot
-
+from orbit.j2_gravity import argp_dot, raan_dot
 
 # Change these settings to try another orbit.
 NUMBER_OF_ORBITS = 100
@@ -25,10 +24,9 @@ initial_true_anomaly = np.radians(40)
 
 
 def main():
+    Path("figures").mkdir(exist_ok=True)
     T = period(a, mu)
-    times = np.linspace(
-        0, NUMBER_OF_ORBITS * T, NUMBER_OF_ORBITS * STEPS_PER_ORBIT + 1
-    )
+    times = np.linspace(0, NUMBER_OF_ORBITS * T, NUMBER_OF_ORBITS * STEPS_PER_ORBIT + 1)
     orbits_elapsed = times / T
     print(f"RK4 time step: {T / STEPS_PER_ORBIT:.2f} seconds")
 
@@ -115,8 +113,8 @@ def main():
 
     figure.suptitle("J2 validation: numerical angles and analytical predictions")
     figure.tight_layout()
-    figure.savefig("j2_validation.png", dpi=150)
-    print("Saved graph to j2_validation.png")
+    figure.savefig("figures/j2_validation.png", dpi=150)
+    print("Saved graph to figures/j2_validation.png")
     plt.show()
 
 

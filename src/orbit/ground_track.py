@@ -24,8 +24,7 @@ def greenwich_angle(start_time):
     # USNO approximate GMST formula, with UTC used in place of UT1:
     # https://aa.usno.navy.mil/faq/GAST
     sidereal_hours = (
-        6.697375 + 0.065709824279 * days + 1.0027379 * hours
-        + 0.0000258 * centuries**2
+        6.697375 + 0.065709824279 * days + 1.0027379 * hours + 0.0000258 * centuries**2
     ) % 24
     return np.radians(sidereal_hours * 15)
 

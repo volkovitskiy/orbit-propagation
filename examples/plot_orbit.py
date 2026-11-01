@@ -1,5 +1,5 @@
 """
-Example usage of the orbit propagation library.
+Plot a Kepler orbit in the ECI frame.
 """
 
 import sys
@@ -10,14 +10,19 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
+from orbit import initial_conditions
+
 from orbit import propagate_kepl, period, time_steps, constants
 
+# Edit the output interval here; orbital elements are in initial_conditions.py.
+TIME_STEP = 60
+
 # Calculate orbital period
-T = period(constants.a)
+T = period(initial_conditions.a)
 print(f"Orbital period: {T:.2f} seconds ({T/3600:.2f} hours)")
 
 # Generate time steps for propagation
-steps = [0] + time_steps(T, step=constants.step)
+steps = [0] + time_steps(T, step=TIME_STEP)
 print(f"Number of time steps: {len(steps)}")
 
 # propagate_kepl orbit
@@ -61,4 +66,7 @@ ax.set_zlabel("Z (km)")
 ax.set_title("Orbit in the ECI frame")
 ax.set_aspect("equal")
 ax.legend()
+Path("figures").mkdir(exist_ok=True)
+fig.savefig("figures/orbit.png", dpi=150)
+print("Saved figures/orbit.png")
 plt.show()
