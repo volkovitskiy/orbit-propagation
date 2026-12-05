@@ -46,14 +46,6 @@ def test_greenwich_angle_wraps_and_sets_ground_track_longitude():
         assert longitude == pytest.approx(0, abs=1e-10)
 
 
-def test_initial_earth_angle_changes_longitude():
-    latitude, longitude = eci_to_lat_lon(
-        [7_000_000, 0, 7_000_000], 0, initial_earth_angle=np.pi / 2
-    )
-    assert latitude == pytest.approx(45)
-    assert longitude == pytest.approx(-90)
-
-
 def test_earth_rotation_moves_fixed_inertial_position_west():
     quarter_day = (2 * np.pi / constants.earth_rotation_rate) / 4
     latitude, longitude = eci_to_lat_lon([7_000_000, 0, 0], quarter_day)

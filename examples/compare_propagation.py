@@ -1,4 +1,4 @@
-"""Compare RK4 and RK45 accuracy with and without J2."""
+"""Compare RK4 and RK45 accuracy and two-body conservation."""
 
 import sys
 from pathlib import Path
@@ -18,12 +18,13 @@ from orbit import (
     propagate_rk45,
     time_steps,
 )
-from orbit.analysis import calculate_errors
+from orbit.analysis import calculate_errors, conservation_errors
 
 # Edit these settings to change the experiment.
 INCLUDE_J2 = False  # True adds J2 comparisons alongside the two-body results.
 NUMBER_OF_ORBITS = 100
 TIME_STEPS = [10, 30, 60, 120]  # seconds
+CONSERVATION_STEP = 60  # use this comparison run when available
 REFERENCE_CHUNK_SIZE = 10_000
 REFERENCE_MAX_STEP = 10  # seconds; checked against half this step limit
 REFERENCE_RTOL = 1e-13
@@ -77,6 +78,33 @@ def plot_method(method, without_j2, with_j2, reference_stable, number_of_orbits)
     return figure
 
 
+def plot_conservation(runs, step, number_of_orbits):
+    figure, axes = plt.subplots(
+        2, 2, figsize=(11, 8), sharex=True, sharey="col", layout="constrained"
+    )
+    for row, (method, (orbits, energy, momentum)) in enumerate(runs.items()):
+        axes[row, 0].plot(orbits, energy, color="tab:blue")
+        axes[row, 0].set_yscale("symlog", linthresh=1e-12)
+        axes[row, 0].axhline(0, color="gray", linewidth=0.7, linestyle="--")
+        axes[row, 0].set_title(f"{method}: specific energy")
+        axes[row, 0].set_ylabel("(energy − initial energy) / |initial energy|")
+
+        positive = momentum > 0
+        axes[row, 1].semilogy(orbits[positive], momentum[positive], color="tab:orange")
+        axes[row, 1].set_title(f"{method}: angular momentum magnitude")
+        axes[row, 1].set_ylabel("|h − initial h| / initial h")
+        print(f"{method} at {step:g} s: maximum relative energy error "
+              f"{np.max(np.abs(energy)):.6g}, angular momentum error {np.max(momentum):.6g}")
+
+    for axis in axes.flat:
+        axis.set_xlim(0, number_of_orbits)
+        axis.grid(True)
+    for axis in axes[-1]:
+        axis.set_xlabel("Elapsed time (initial orbital periods)")
+    figure.suptitle(f"Two-body conservation, dt = {step:g} s")
+    return figure
+
+
 def kepler_reference(times):
     # Keep only arrays for the full reference; create result dictionaries in chunks.
     positions = np.empty((len(times), 3))
@@ -107,12 +135,11 @@ def main(
     for dt in step_sizes:
         if not np.isfinite(dt) or dt <= 0:
             raise ValueError("Time steps must be finite and positive")
+    conservation_step = CONSERVATION_STEP if CONSERVATION_STEP in step_sizes else min(step_sizes)
+    conservation_runs = {}
     orbital_period = period(initial_conditions.a, constants.mu)
     total_time = number_of_orbits * orbital_period
-    rk4_without_j2 = []
-    rk4_with_j2 = []
-    rk45_without_j2 = []
-    rk45_with_j2 = []
+    comparisons = {method: {False: [], True: []} for method in ("RK4", "RK45")}
     reference_stable = True
 
     print(f"Comparing propagation over {number_of_orbits} initial orbital periods.")
@@ -151,7 +178,7 @@ def main(
             else:
                 reference_positions, reference_velocities = kepler_reference(times)
 
-            for method in ["RK4", "RK45"]:
+            for method in comparisons:
                 print(f"Running {method} {model.lower()}, dt={dt} s...", flush=True)
                 if method == "RK45":
                     results = propagate_rk45(times, include_j2=use_j2, max_step=dt)
@@ -160,23 +187,16 @@ def main(
                 position_errors, velocity_errors = calculate_errors(
                     results, times, reference_positions, reference_velocities
                 )
+                orbits = times / orbital_period
+                if not use_j2 and dt == conservation_step:
+                    conservation_runs[method] = (orbits, *conservation_errors(results))
                 del results
-                run = {
+                comparisons[method][use_j2].append({
                     "dt": dt,
-                    "orbits": times / orbital_period,
+                    "orbits": orbits,
                     "position": position_errors,
                     "velocity": velocity_errors,
-                }
-                if method == "RK4":
-                    if use_j2:
-                        rk4_with_j2.append(run)
-                    else:
-                        rk4_without_j2.append(run)
-                else:
-                    if use_j2:
-                        rk45_with_j2.append(run)
-                    else:
-                        rk45_without_j2.append(run)
+                })
                 print_summary(method, dt, position_errors, velocity_errors)
                 if method == "RK4" and dt == min(step_sizes):
                     smallest_rk4_position_error = max(position_errors)
@@ -223,12 +243,13 @@ def main(
         print(
             "With J2, these are differences from a numerical reference, not exact errors."
         )
-    if include_j2:
         rk4_figure = plot_method(
-            "RK4", rk4_without_j2, rk4_with_j2, reference_stable, number_of_orbits
+            "RK4", comparisons["RK4"][False], comparisons["RK4"][True],
+            reference_stable, number_of_orbits,
         )
         rk45_figure = plot_method(
-            "RK45", rk45_without_j2, rk45_with_j2, reference_stable, number_of_orbits
+            "RK45", comparisons["RK45"][False], comparisons["RK45"][True],
+            reference_stable, number_of_orbits,
         )
         # Share position scales across figures, and velocity scales separately.
         rk45_figure.axes[0].sharey(rk4_figure.axes[0])
@@ -241,14 +262,17 @@ def main(
         figure, axes = plt.subplots(
             2, 2, figsize=(11, 8), sharey="col", layout="constrained"
         )
-        plot_panel(axes[0, 0], rk4_without_j2, "position", "RK4", number_of_orbits)
-        plot_panel(axes[0, 1], rk4_without_j2, "velocity", "RK4", number_of_orbits)
-        plot_panel(axes[1, 0], rk45_without_j2, "position", "RK45", number_of_orbits)
-        plot_panel(axes[1, 1], rk45_without_j2, "velocity", "RK45", number_of_orbits)
+        for row, (method, runs) in enumerate(comparisons.items()):
+            plot_panel(axes[row, 0], runs[False], "position", method, number_of_orbits)
+            plot_panel(axes[row, 1], runs[False], "velocity", method, number_of_orbits)
         figure.suptitle("Numerical propagation error compared with Kepler propagation")
         figure.savefig(output_dir / "propagation_errors.png", dpi=150)
         figures = [figure]
         print(f"Saved {output_dir / 'propagation_errors.png'}")
+    conservation_figure = plot_conservation(conservation_runs, conservation_step, number_of_orbits)
+    conservation_figure.savefig(output_dir / "conservation_errors.png", dpi=150)
+    figures.append(conservation_figure)
+    print(f"Saved {output_dir / 'conservation_errors.png'}")
     if show:
         plt.show()
     return figures
