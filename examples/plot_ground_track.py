@@ -15,10 +15,11 @@ from orbit import initial_conditions
 
 from orbit import (
     constants,
-    eci_to_lat_lon,
     greenwich_angle,
+    ground_track_coordinates,
     period,
     propagate_rk45,
+    split_ground_track,
     time_steps,
 )
 
@@ -34,39 +35,23 @@ START_TIME = datetime(2026, 10, 31, 0, 0, tzinfo=timezone.utc)
 def plot_track(
     axis, results, initial_earth_angle, first_time, label, color, line_style
 ):
-    latitudes = []
-    longitudes = []
-    for result in results:
-        if result["time"] >= first_time:
-            latitude, longitude = eci_to_lat_lon(
-                result["r_eci"], result["time"], initial_earth_angle
-            )
-            latitudes.append(latitude)
-            longitudes.append(longitude)
+    latitudes, longitudes = ground_track_coordinates(
+        (result for result in results if result["time"] >= first_time),
+        initial_earth_angle,
+    )
 
     # Break lines at the date line so they do not cross the entire map.
     projection = ccrs.PlateCarree()
-    start = 0
-    for index in range(1, len(longitudes)):
-        if abs(longitudes[index] - longitudes[index - 1]) > 180:
-            axis.plot(
-                longitudes[start:index],
-                latitudes[start:index],
-                color=color,
-                linestyle=line_style,
-                transform=projection,
-                zorder=3,
-            )
-            start = index
-    axis.plot(
-        longitudes[start:],
-        latitudes[start:],
-        label=label,
-        color=color,
-        linestyle=line_style,
-        transform=projection,
-        zorder=3,
-    )
+    segments = split_ground_track(latitudes, longitudes)
+    for index, (lat, lon) in enumerate(segments):
+        axis.plot(
+            lon, lat,
+            label=label if index == len(segments) - 1 else None,
+            color=color,
+            linestyle=line_style,
+            transform=projection,
+            zorder=3,
+        )
     return longitudes, latitudes
 
 

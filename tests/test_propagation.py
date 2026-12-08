@@ -93,9 +93,10 @@ def test_kepler_solver_at_high_eccentricity(M):
 @pytest.mark.parametrize(
     "a, e, mu", [(0, 0.1, 1), (1, 1, 1), (1, 0.1, 0)]
 )
-def test_invalid_orbit_is_rejected(a, e, mu):
+@pytest.mark.parametrize("propagate", [propagate_kepl, propagate_rk4, propagate_rk45])
+def test_invalid_orbit_is_rejected(a, e, mu, propagate):
     with pytest.raises(ValueError):
-        propagate_kepl([0], a_value=a, e_value=e, mu_value=mu)
+        propagate([0], a_value=a, e_value=e, mu_value=mu)
 
 
 def test_rk4_matches_kepler_and_improves_with_smaller_steps():

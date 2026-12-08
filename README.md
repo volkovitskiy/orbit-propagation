@@ -153,6 +153,8 @@ Other useful functions:
 | `speed(distance_value, a, mu)` | Two-body speed in m/s |
 | `greenwich_angle(start_time)` | Approximate starting Greenwich angle in radians; requires a timezone-aware datetime |
 | `eci_to_lat_lon(position, time, initial_earth_angle=0)` | Geocentric latitude and longitude in degrees; the default angle aligns Greenwich with the ECI x-axis at time zero |
+| `ground_track_coordinates(results, initial_earth_angle=0)` | Latitude and longitude arrays in degrees for propagation results |
+| `split_ground_track(latitudes, longitudes)` | Latitude/longitude segment pairs split at longitude jumps over 180 degrees for plotting |
 | `orbital_elements_from_state(position, velocity, mu)` | Instantaneous a, e, inc, raan, argp, and true_anomaly; meters/radians, with NaN for undefined angles |
 
 ## Default Orbit
