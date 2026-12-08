@@ -41,6 +41,32 @@ or use the explicit path, for example:
 Cartopy downloads and caches small Natural Earth datasets on the first map
 run. Internet access is needed for that download; later runs use the cache.
 
+## Quick Orbit Notebook
+
+Open `notebooks/quick_orbit.ipynb` in VS Code or Jupyter and select your
+Anaconda Python kernel. Run all cells from top to bottom. Edit the settings
+cell and run all cells again to update the orbit summary, 3D orbit, and
+ground track on a world map.
+
+The settings use kilometers and degrees: semi-major axis, eccentricity,
+inclination, RAAN, argument of perigee, and initial true anomaly. You can
+also change the number of orbits, time interval in seconds, and UTC start
+date.
+Set `include_j2 = False` for Kepler propagation or `True` for RK45 with J2
+(the current notebook setting).
+The interval controls plotted samples and also limits RK45's internal step.
+Plots appear inside the notebook.
+
+To launch Jupyter from the project directory:
+
+```bash
+python -m notebook notebooks/quick_orbit.ipynb
+```
+
+If Jupyter is missing from your selected environment, install it with
+`python -m pip install notebook ipykernel`. The other dependencies are in
+`requirements.txt`. The first map run may need internet to cache map data.
+
 ## Propagator Experiments
 
 Run these commands from the repository root. The scripts save PNGs in
