@@ -113,6 +113,10 @@ of UT1 and a constant rotation rate. The inertial axes are the mean equator
 and equinox at the start date. The model omits precession, nutation, polar
 motion, and ellipsoidal latitude. Lines split at the date line.
 
+## FireSat
+
+The [FireSat study](FireSat/README.md) contains the Finland orbit scripts, tests, and generated results.
+
 ## Use the Package
 
 After installation, a simple propagation looks like this:
@@ -219,7 +223,7 @@ results there and use this README for setup and running the experiments.
 Run with the same Anaconda environment used for the examples:
 
 ```bash
-python -m pytest tests/ -q
+python -m pytest tests/ FireSat/tests/ -q
 ```
 
 The tests cover Kepler propagation and recovered orbital elements, numerical
@@ -246,6 +250,7 @@ src/orbit/
     rotations.py       Rotation matrices
     utils.py           Output-time generation
 examples/              Runnable plots and comparisons
+FireSat/               Finland wildfire imaging orbit study
 tests/                 Automated tests
 notebooks/             Notebook experiments
 figures/               Generated PNG plots

@@ -103,6 +103,8 @@ def propagate_rk45(
     include_j2=False,
     rtol=1e-10,
     atol=1e-8,
+    *,
+    return_states=False,
 ):
     """Propagate in ECI with SciPy's adaptive RK45 solver.
 
@@ -111,6 +113,7 @@ def propagate_rk45(
     Set include_j2=True to include Earth's J2 perturbation.
     Positions are meters and velocities are m/s.
     rtol and atol are positive scalar error tolerances for SciPy.
+    Set return_states=True to return an array of position and velocity states.
     """
     a, e, mu = a_value, e_value, mu_value
     _validate_orbit(a, e, mu)
@@ -126,7 +129,7 @@ def propagate_rk45(
     if times.ndim != 1:
         raise ValueError("Times must be a one-dimensional list")
     if len(times) == 0:
-        return []
+        return np.empty((0, 6)) if return_states else []
     for index, time in enumerate(times):
         if not np.isfinite(time) or time < 0:
             raise ValueError("Times must be finite and nonnegative")
@@ -157,6 +160,8 @@ def propagate_rk45(
         # SciPy stores one state per column; transpose to loop over states.
         states = solution.y.T
 
+    if return_states:
+        return np.asarray(states)
     return [_state_result(t, state) for t, state in zip(times, states)]
 
 
