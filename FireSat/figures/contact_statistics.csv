@@ -1,0 +1,4 @@
+configuration,contacts,average_contact_s,average_daily_s,minimum_daily_s,maximum_daily_s,longest_gap_s
+Aalto,171,312.094,1778.933,1660.000,1936.000,49286.000
+Sodankylä,221,349.466,2574.400,2432.000,2742.000,49552.000
+Aalto + Sodankylä,226,400.363,3016.067,2830.000,3260.000,49286.000

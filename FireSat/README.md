@@ -63,8 +63,61 @@ states, not launch trajectories. RK45 includes J2 and uses a spherical Earth.
 Clouds, daylight, steering, actual fire detection, and downlink are not modeled.
 The small RAAN search does not establish a globally optimal orbit.
 
+## Continuous ground-track export
+
+Run `python -m FireSat.export_ground_track` to regenerate
+`figures/selected_orbit_ground_track.csv` from the first (highest-ranked) row
+of `final_comparison.csv`. It contains the entire 30-day trajectory at
+2-second intervals, including both endpoints. Continuous sampling includes
+neighboring samples around passes within the simulation; a pass crossing a
+simulation boundary has no sample outside that boundary.
+
+The UTC epoch is 2026-12-10 13:50:00, matching the comparison; the orbit is
+initially circular at 450 km, inclination 75 degrees, RAAN 30 degrees, with
+argument of perigee and initial true anomaly zero. RK45 includes J2. The
+latitude is geocentric and longitude is east-positive, from -180 to 180
+degrees, in the project's rotating spherical-Earth model (radius 6,378 km),
+not WGS84 geodetic coordinates. Altitude is the instantaneous radial distance
+above that sphere in meters. Greenwich rotation uses approximate GMST with
+UTC substituted for UT1; precession, nutation and polar motion are omitted.
+No ground-track heading is calculated by the project.
+
 Sampling can miss short visits; use a smaller time step to check the results
 before making a final mission decision.
+
+## Ground-station contacts
+
+Run `python -m FireSat.export_ground_track` followed by
+`python -m FireSat.contact_study` to regenerate the contact study for the
+selected orbit. The second command reads the existing 30-day, 2-second
+ground-track export; regenerate it whenever the selected orbit changes.
+It evaluates a 10-degree minimum elevation from SatNOGS station
+[2736, Aalto OH2AGS-1](https://network.satnogs.org/stations/2736/)
+(60.187 N, 24.818 E, altitude 20 m), and the [FMI Sodankylä station](https://nsdc.fmi.fi/data/ground_station)
+(67°22′ N, 26°39′ E). The FMI page does not specify altitude, so the model
+assumes zero meters. Both listed latitudes are treated as geocentric on the
+project's spherical Earth. This approximation, the
+propagation model and 2-second sampling limit the accuracy. Each contact
+starts at the first visible sample and ends at the first invisible sample;
+each boundary can differ from the true crossing by up to one sample step.
+Windows at simulation boundaries are clipped, and a contact visible only at
+the final sample has no measurable duration and is omitted.
+
+`figures/station_contact_windows.csv` contains station-specific UTC windows
+and boundary flags for downstream simulation. `contact_statistics.csv` and
+`daily_contact_time.csv` contain configuration statistics and daily totals.
+The three contact PNGs show daily totals, window duration and configuration
+comparison. Days are consecutive 24-hour intervals starting at the orbit
+epoch, not UTC calendar days. Longest gaps include simulation boundaries.
+Configuration windows are the union of their stations' windows; overlapping
+contacts count once. A combined window represents merged geometric visibility;
+it does not guarantee uninterrupted communication when switching stations,
+because handover time and scheduling are not modeled. Add stations and configurations in `contact_study.py`
+to compare alternatives. The configurations are Aalto alone, Sodankylä alone,
+and both stations together.
+Results describe geometric visibility, not a link budget or guaranteed
+availability. The SatNOGS page reported the station disconnected and
+unavailable when checked on 2026-12-13.
 
 ## Provisional reference and checks
 
