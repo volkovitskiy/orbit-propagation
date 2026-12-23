@@ -6,14 +6,7 @@ J2 gravity, accuracy comparisons, and ground tracks on a world map.
 
 ## Setup
 
-Open Anaconda Prompt, activate the environment you want to use, and open the
-project directory. For the Anaconda base environment:
-
-```bash
-conda activate base
-```
-
-Run these commands from the directory containing this README:
+Activate your Python environment and run both commands from the repository root.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -24,27 +17,14 @@ The first command installs NumPy, SciPy, Matplotlib, Cartopy, and pytest.
 The second makes the local `orbit` package available to Python. With an
 editable installation, changes under `src/orbit` are available on the next run.
 Use the same Python environment for installation, examples, and tests.
-To check which interpreter you are using:
 
-```bash
-python -c "import sys; print(sys.executable)"
-```
-
-On this machine, Anaconda Python is at `C:\Users\Vlad\anaconda3\python.exe`.
-If `python` in PowerShell points elsewhere, select Anaconda in your editor
-or use the explicit path, for example:
-
-```powershell
-& 'C:\Users\Vlad\anaconda3\python.exe' -m pytest tests/ -q
-```
-
-Cartopy downloads and caches small Natural Earth datasets on the first map
-run. Internet access is needed for that download; later runs use the cache.
+Cartopy needs internet access the first time it downloads Natural Earth
+data for the Finland grid or maps. It saves the files for later runs.
 
 ## Quick Orbit Notebook
 
-Open `notebooks/quick_orbit.ipynb` in VS Code or Jupyter and select your
-Anaconda Python kernel. Run all cells from top to bottom. Edit the settings
+Open `notebooks/quick_orbit.ipynb` in VS Code or Jupyter and select the
+Python environment you used for setup. Run all cells from top to bottom. Edit the settings
 cell and run all cells again to update the orbit summary, 3D orbit, and
 ground track on a world map.
 
@@ -115,7 +95,10 @@ motion, and ellipsoidal latitude. Lines split at the date line.
 
 ## FireSat
 
-The [FireSat study](FireSat/README.md) contains the Finland orbit scripts, tests, and generated results.
+The [FireSat study](FireSat/README.md) compares how often a satellite could
+image locations across Finland for wildfire monitoring. It includes a
+[coverage map](FireSat/figures/coverage_map.png), a comparison of revisit
+gaps at different starting angles, and contact times for two ground stations.
 
 ## Use the Package
 
@@ -220,7 +203,7 @@ results there and use this README for setup and running the experiments.
 
 ## Tests
 
-Run with the same Anaconda environment used for the examples:
+Run the tests from the repository root in the same Python environment.
 
 ```bash
 python -m pytest tests/ FireSat/tests/ -q

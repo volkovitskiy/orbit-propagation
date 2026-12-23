@@ -1,149 +1,140 @@
-# FireSat orbit comparison
+# FireSat | Wildfire monitoring in Finland
 
-This example compares nine circular orbits: LEO, polar, and approximate
-Sun-synchronous (SSO) orbits at 450, 500, and 550 km. Here, LEO means an
-inclined 75-degree orbit; polar and SSO orbits are also low Earth orbits.
+How often could one satellite image the same place in Finland? This study
+compares possible orbits using 171 points across the country.
 
-Run from the repository root after installing the dependencies in the main
-README:
+The **450 km orbit at 75° inclination and 30° RAAN** ranked first among the
+four finalists. Over 30 days, the camera passed within range of every point.
+Every 24-hour window we checked included a visit somewhere in Finland.
+Yet the longest wait at a single point was **325.47 hours (13.6 days)**.
 
-```bash
-python -m FireSat.compare_finland_orbits
-```
+## Why this orbit?
 
-The script runs the nine cases for seven days at 10-second sampling, then tries two different RAAN
-values for the three best cases. RAAN changes the orientation of the orbital
-plane. It runs the three best cases for 30 days at 2-second sampling, plus the best 450 km LEO
-if that case is not already in the top three. The files
-`figures/screening.csv` and `figures/final_comparison.csv` contain the results.
-The run can take several minutes. Settings are at the top of the script.
+All four finalists reached every point at least once. The 500 km orbit
+covered more points in an average 24-hour window, while the 450 km orbit
+had a shorter maximum local gap. Our ranking gave priority to that shorter
+wait once the two orbits tied on empty windows and total coverage.
 
-After the comparison, make maps of the highest-ranked 30-day orbit with:
+| Altitude | Inclination | Starting RAAN | Empty 24 h windows | Mean 24 h coverage | Maximum local gap |
+|---|---|---|---:|---:|---:|
+| 450 km | 75° | 30° | 0 | 18.80% | 325.47 h |
+| 500 km | 75° | 330° | 0 | 20.72% | 452.14 h |
+| 550 km | 97.59° | 330° | 70 | 18.91% | 345.48 h |
+| 550 km | 97.59° | 0° | 70 | 17.88% | 350.62 h |
 
-```bash
-python -m FireSat.plot_results
-```
+[Full comparison](figures/final_comparison.csv) · [First day over Finland](figures/ground_track.png) · [Passes per point over 30 days](figures/coverage_map.png)
 
-This reruns that orbit and saves `figures/ground_track.png` (the first day
-over Finland with an approximate shaded swath) and `figures/coverage_map.png` (the number of sampled
-passes at each Finland grid point over 30 days). The dots represent grid
-points; their colors do not show continuous coverage between the points.
+## How much does the starting angle matter?
 
-The comparison uses a grid of points inside a simplified Finland outline.
-Every latitude/longitude cell that intersects the outline gets a representative
-point, including partial cells on the border. This covers the outline with
-grid cells, but a single point cannot represent every location in its cell.
+RAAN (right ascension of the ascending node) sets the orientation of the
+orbital plane. The two leading finalists had different starting angles,
+so altitude alone cannot explain the difference in their gaps.
 
-- **Coverage** is the percentage of points visited at least once during the run.
-- **Zero-visit windows** count 24- or 48-hour periods in which no grid point
-  is visited. Each complete window starts one hour after the previous one.
-- **Longest gap** is the longest time between pass starts for any point,
-  including the waits at the start and end. An unvisited point has a gap
-  equal to the full simulation duration.
-- **Unobserved points** counts points with no sampled visit. **Longest observed
-  gap** uses only points with at least one sampled visit; it is empty if no
-  points were observed.
-- **Mean window coverage** is the average percentage of points visited in
-  each 24- or 48-hour window.
+We tested 12 angles at each altitude, keeping the start time, inclination
+and initial position within the orbital plane fixed. At **30°**, the
+maximum gap was **325.47 hours at 450 km** and **444.05 hours at 500 km**.
 
-The ranking first prefers fewer zero-visit 24-hour windows, then fewer
-48-hour windows, higher total coverage, and a shorter longest gap. This is a
-simple choice for this study; different mission priorities could change it.
+![Maximum local gap in hours at 12 starting angles for each altitude. The dashed line marks 30°.](figures/starting_angle_gaps.png)
 
-The camera is assumed to have 1,024 pixels across track, 14 micrometer pixels,
-and a 75 mm focal length. These are engineering assumptions, not confirmed
-flight-camera specifications. The script calculates the field of view from
-those values and the swath from altitude and Earth's curvature. A point is
-counted as visited when it is within half the swath of the ground track. This
-is a simplified circular approximation of the camera footprint. Points are equally weighted,
-so coverage is a percentage of grid points, not an exact land-area percentage.
-The 10-second sampling can miss short visits. All cases start at the same
-epoch and orbital phase, with the baseline RAAN set to zero; these are example
-states, not launch trajectories. RK45 includes J2 and uses a spherical Earth.
-Clouds, daylight, steering, actual fire detection, and downlink are not modeled.
-The small RAAN search does not establish a globally optimal orbit.
+At 450 km, ten of the twelve angles gave the same gap to two decimal places.
+The exceptions were 270° (308.82 hours) and 0° (436.53 hours).
+At 500 km, the gap ranged from 419.35 hours at 150° to 624.15 hours at 0°.
 
-## Continuous ground-track export
+The [24 runs](figures/starting_angle_gaps.csv) were a separate check.
+The maps and station study still use the original 30° reference.
+The shortest gap we found was at 450 km and 270°. Other angles and
+start dates could give different results.
 
-Run `python -m FireSat.export_ground_track` to regenerate
-`figures/selected_orbit_ground_track.csv` from the first (highest-ranked) row
-of `final_comparison.csv`. It contains the entire 30-day trajectory at
-2-second intervals, including both endpoints. Continuous sampling includes
-neighboring samples around passes within the simulation; a pass crossing a
-simulation boundary has no sample outside that boundary.
+## How the comparison works
 
-The UTC epoch is 2026-12-10 13:50:00, matching the comparison; the orbit is
-initially circular at 450 km, inclination 75 degrees, RAAN 30 degrees, with
-argument of perigee and initial true anomaly zero. RK45 includes J2. The
-latitude is geocentric and longitude is east-positive, from -180 to 180
-degrees, in the project's rotating spherical-Earth model (radius 6,378 km),
-not WGS84 geodetic coordinates. Altitude is the instantaneous radial distance
-above that sphere in meters. Greenwich rotation uses approximate GMST with
-UTC substituted for UT1; precession, nutation and polar motion are omitted.
-No ground-track heading is calculated by the project.
+1. Start with nine circular orbits at 450, 500 and 550 km. At each altitude,
+   try a 75° inclined orbit (labelled LEO in the CSV), a polar orbit and an
+   approximate Sun-synchronous orbit (SSO). All start at 0° RAAN.
+2. [Screen the orbits](figures/screening.csv) for seven days at 10-second
+   intervals. Test the top three again at 30° and 330° RAAN.
+3. Rank all cases and keep the top three. Include the best 450 km inclined
+   orbit if it missed the top three. Run these finalists for 30 days at
+   2-second intervals and rank them again.
 
-Sampling can miss short visits; use a smaller time step to check the results
-before making a final mission decision.
+The ranking checks the following measures in order, moving to the next
+one when cases tie.
+
+- **Empty windows.** Count 24-hour windows with no visit anywhere on the
+  grid, then do the same for 48 hours. Fewer is better. A new window
+  starts each hour, so windows overlap. Only complete windows count.
+- **Total coverage.** Prefer the orbit that visits more points at least once.
+  Mean 24-hour coverage in the table averages the percentage visited in
+  each window and is shown for context.
+- **Maximum local gap.** For each point, measure the time between consecutive
+  pass starts. Include the waits from the simulation start to the first pass
+  and from the last pass start to the end. Take the longest wait across all
+  points. A point with no visits gets the full simulation duration.
+  The CSV also reports the longest gap among visited points only.
+
+### Sampling check
+
+Short passes can fall between samples. In a seven-day check of the 500 km
+inclined orbit, coverage rose from 86.55% at 10 seconds to 91.81% at
+2 seconds. Finer sampling could change the shortlist.
+
+For the 450 km reference, [1-second and 2-second samples](figures/sampling_check.csv)
+both gave a maximum gap of 325.47 hours over 30 days. Mean 24-hour coverage
+was 18.84% and 18.80%, respectively. Only this orbit was checked at 1 second.
+
+## Run the study
+
+Follow the [setup instructions](../README.md#setup) and run the commands
+from the repository root. The saved results above are ready to view.
+The comparison and angle study can each take several minutes.
+
+| Command | What it produces |
+|---|---|
+| `python -m FireSat.compare_finland_orbits` | Screening and final comparison CSVs |
+| `python -m FireSat.plot_results` | Ground track and coverage maps for the first row of the final comparison |
+| `python -m FireSat.starting_angle_study` | Independent 24-case comparison and chart |
+| `python -m FireSat.export_ground_track` | Local 75 MB file at `FireSat/figures/selected_orbit_ground_track.csv` |
+| `python -m FireSat.contact_study` | Station contact times and charts using the local export |
+
+Run the export before the contact study and repeat it whenever the selected
+orbit changes. The export contains UTC time, latitude, longitude and altitude
+in meters every 2 seconds, including both endpoints.
+
+## Model assumptions
+
+- **Grid.** Each 0.5° latitude by 1° longitude cell that overlaps Finland
+  has one point inside the Natural Earth outline, including border cells.
+  Each point carries equal weight. Coverage measures the fraction of points
+  visited and can miss gaps between them.
+- **Camera.** The assumed camera has 1,024 pixels across the image, a 14 µm
+  pixel pitch and a 75 mm focal length. At 450 km the estimated swath is
+  86 km wide. A visit counts when the ground track comes within half the
+  swath width of a point. Clouds, daylight, steering and fire detection
+  are outside the model.
+- **Orbit.** All runs start on 10 December 2026 at 13:50 UTC with zero
+  argument of perigee and initial true anomaly. RK45 includes the J2
+  gravity effect from Earth's equatorial bulge. Ground coordinates use a
+  rotating sphere of radius 6,378 km, geocentric latitude and east-positive
+  longitude. Earth rotation uses approximate Greenwich mean sidereal time
+  with UTC in place of UT1.
 
 ## Ground-station contacts
 
-Run `python -m FireSat.export_ground_track` followed by
-`python -m FireSat.contact_study` to regenerate the contact study for the
-selected orbit. The second command reads the existing 30-day, 2-second
-ground-track export; regenerate it whenever the selected orbit changes.
-It evaluates a 10-degree minimum elevation from SatNOGS station
-[2736, Aalto OH2AGS-1](https://network.satnogs.org/stations/2736/)
-(60.187 N, 24.818 E, altitude 20 m), and the [FMI Sodankylä station](https://nsdc.fmi.fi/data/ground_station)
-(67°22′ N, 26°39′ E). The FMI page does not specify altitude, so the model
-assumes zero meters. Both listed latitudes are treated as geocentric on the
-project's spherical Earth. This approximation, the
-propagation model and 2-second sampling limit the accuracy. Each contact
-starts at the first visible sample and ends at the first invisible sample;
-each boundary can differ from the true crossing by up to one sample step.
-Windows at simulation boundaries are clipped, and a contact visible only at
-the final sample has no measurable duration and is omitted.
+With the reference orbit, at least one of the two stations could see the
+satellite for **50.3 minutes per day on average**. Aalto alone averaged
+29.6 minutes and Sodankylä alone averaged 42.9 minutes.
 
-`figures/station_contact_windows.csv` contains station-specific UTC windows
-and boundary flags for downstream simulation. `contact_statistics.csv` and
-`daily_contact_time.csv` contain configuration statistics and daily totals.
-The three contact PNGs show daily totals, window duration and configuration
-comparison. Days are consecutive 24-hour intervals starting at the orbit
-epoch, not UTC calendar days. Longest gaps include simulation boundaries.
-Configuration windows are the union of their stations' windows; overlapping
-contacts count once. A combined window represents merged geometric visibility;
-it does not guarantee uninterrupted communication when switching stations,
-because handover time and scheduling are not modeled. Add stations and configurations in `contact_study.py`
-to compare alternatives. The configurations are Aalto alone, Sodankylä alone,
-and both stations together.
-Results describe geometric visibility, not a link budget or guaranteed
-availability. The SatNOGS page reported the station disconnected and
-unavailable when checked on 2026-12-13.
+The model counts time above a 10° elevation threshold at
+[Aalto OH2AGS-1](https://network.satnogs.org/stations/2736/)
+(60.187° N, 24.818° E, 20 m) and
+[FMI Sodankylä](https://nsdc.fmi.fi/data/ground_station)
+(67°22′ N, 26°39′ E, assumed altitude 0 m). It treats both latitudes as
+geocentric. Contacts start at the first visible sample and end at the
+first sample below the threshold or the end of the run.
 
-## Provisional reference and checks
+Overlapping contacts count once. Each day spans 24 hours from the simulation
+start. These times describe geometric visibility. Actual data transfer also
+depends on station availability, scheduling, handovers and the radio link.
 
-The grid has 171 representative points. The union of the grid cells covers
-the full simplified Finland outline; this does not mean every location in a
-cell was tested. The best screened 450 km LEO was included in the 30-day run.
+[Contact statistics](figures/contact_statistics.csv) · [UTC contact windows](figures/station_contact_windows.csv) · [Daily totals](figures/daily_contact_time.csv)
 
-The provisional reference is the 450 km LEO at 75 degrees inclination and
-30 degrees RAAN. At 2-second sampling it visits every point and has no empty
-24- or 48-hour windows; its longest point gap is 325.47 hours. The 500 km
-LEO also has no empty windows and covers every point, with higher mean 24-hour
-coverage (20.72% versus 18.80%) and a longer worst point gap (452.14 hours).
-The two 550 km SSO finalists cover every point but have 70 empty 24-hour
-windows each. The selection reflects the ranking described above.
-
-A seven-day check of the 500 km LEO at 2 seconds increased coverage from
-86.55% at 10 seconds to 91.81%, and reduced unobserved points from 23 to 14.
-The longest gap remained 168 hours; mean 24-hour coverage increased from
-18.60% to 20.88%. Because the differences were significant, all four 30-day
-finalists and the maps were rerun at 2 seconds. The initial screening still
-uses 10 seconds, so its shortlist could change at finer sampling.
-
-A further 30-day check of the selected 450 km LEO used the same propagation,
-coordinate conversion and grid at 2 and 1 second. Both runs covered all
-171 points, had no empty 24- or 48-hour windows, and found a longest gap of
-325.47 hours. Mean 24-hour coverage changed from 18.80% to 18.84%; mean
-48-hour coverage changed from 35.61% to 35.68%. The 2-second result is
-retained for the comparison. The [sampling check CSV](figures/sampling_check.csv)
-contains both runs; the other finalists were not checked at 1 second.
+[Daily contact chart](figures/daily_contact_time.png) · [Contact durations](figures/contact_duration_distribution.png) · [Station comparison](figures/station_configuration_comparison.png)
