@@ -2,12 +2,13 @@
 
 import matplotlib.pyplot as plt
 
-from FireSat.compare_finland_orbits import OUTPUT_DIR, evaluate, finland_points, save_table
+from FireSat.compare_finland_orbits import FIGURES_DIR, RESULTS_DIR, evaluate, finland_points, save_table
 
 
 def main():
+    FIGURES_DIR.mkdir(exist_ok=True)
     points = finland_points()
-    OUTPUT_DIR.mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(exist_ok=True)
     rows = []
     for altitude in (450, 500):
         for angle in range(0, 360, 30):
@@ -20,7 +21,7 @@ def main():
             result = evaluate(case, 30, points, sample_step=2)
             rows.append(result)
             # Keep completed cases if the run is interrupted.
-            save_table(OUTPUT_DIR / "starting_angle_gaps.csv", rows)
+            save_table(RESULTS_DIR / "starting_angle_gaps.csv", rows)
 
     plot_results(rows)
 
@@ -44,7 +45,7 @@ def plot_results(rows):
     ax.grid(alpha=0.3)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(OUTPUT_DIR / "starting_angle_gaps.png", dpi=160)
+    fig.savefig(FIGURES_DIR / "starting_angle_gaps.png", dpi=160)
     plt.close(fig)
 
 

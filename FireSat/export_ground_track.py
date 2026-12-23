@@ -6,7 +6,7 @@ from datetime import timedelta
 import numpy as np
 
 from FireSat.compare_finland_orbits import (
-    FINAL_DAYS, FINAL_TIME_STEP, OUTPUT_DIR, START_TIME, constants,
+    FINAL_DAYS, FINAL_TIME_STEP, RESULTS_DIR, START_TIME, constants,
     greenwich_angle, propagate_rk45,
 )
 
@@ -37,9 +37,9 @@ def export_ground_track(path, case, days=FINAL_DAYS, step=FINAL_TIME_STEP):
 
 
 def main():
-    with (OUTPUT_DIR / "final_comparison.csv").open(encoding="utf-8", newline="") as file:
+    with (RESULTS_DIR / "final_comparison.csv").open(encoding="utf-8", newline="") as file:
         case = next(csv.DictReader(file))
-    output = OUTPUT_DIR / "selected_orbit_ground_track.csv"
+    output = RESULTS_DIR / "selected_orbit_ground_track.csv"
     print(f"Exporting {FINAL_DAYS} days to {output}...", flush=True)
     export_ground_track(output, case)
     print("Export complete.")

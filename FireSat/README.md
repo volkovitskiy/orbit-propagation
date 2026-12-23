@@ -8,12 +8,12 @@ four finalists. Over 30 days, the camera passed within range of every point.
 Every 24-hour window we checked included a visit somewhere in Finland.
 Yet the longest wait at a single point was **325.47 hours (13.6 days)**.
 
-## Why this orbit?
+![Number of passes at each of the 171 points in Finland over 30 days](figures/coverage_map.png)
 
-All four finalists reached every point at least once. The 500 km orbit
-covered more points in an average 24-hour window, while the 450 km orbit
-had a shorter maximum local gap. Our ranking gave priority to that shorter
-wait once the two orbits tied on empty windows and total coverage.
+Each dot shows how many times the camera came within range of that point.
+Even places with similar totals can have different waits between passes.
+
+## The four finalists
 
 | Altitude | Inclination | Starting RAAN | Empty 24 h windows | Mean 24 h coverage | Maximum local gap |
 |---|---|---|---:|---:|---:|
@@ -22,7 +22,7 @@ wait once the two orbits tied on empty windows and total coverage.
 | 550 km | 97.59° | 330° | 70 | 18.91% | 345.48 h |
 | 550 km | 97.59° | 0° | 70 | 17.88% | 350.62 h |
 
-[Full comparison](figures/final_comparison.csv) · [First day over Finland](figures/ground_track.png) · [Passes per point over 30 days](figures/coverage_map.png)
+[Full comparison](results/final_comparison.csv) · [First day over Finland](figures/ground_track.png)
 
 ## How much does the starting angle matter?
 
@@ -40,17 +40,23 @@ At 450 km, ten of the twelve angles gave the same gap to two decimal places.
 The exceptions were 270° (308.82 hours) and 0° (436.53 hours).
 At 500 km, the gap ranged from 419.35 hours at 150° to 624.15 hours at 0°.
 
-The [24 runs](figures/starting_angle_gaps.csv) were a separate check.
-The maps and station study still use the original 30° reference.
-The shortest gap we found was at 450 km and 270°. Other angles and
-start dates could give different results.
+## Conclusion
+
+The 500 km finalist covered more of the grid in an average day. Both
+inclined finalists tied on empty windows and total coverage, so the shorter
+maximum wait at 450 km decided the ranking. The difference was about 5.3 days.
+
+The maps and station study use the original 30° reference. In the separate
+[24-run comparison](results/starting_angle_gaps.csv), changing the 450 km
+orbit to 270° shortened the maximum wait by another 16.65 hours. That makes
+270° a useful candidate to test across other start dates.
 
 ## How the comparison works
 
 1. Start with nine circular orbits at 450, 500 and 550 km. At each altitude,
    try a 75° inclined orbit (labelled LEO in the CSV), a polar orbit and an
    approximate Sun-synchronous orbit (SSO). All start at 0° RAAN.
-2. [Screen the orbits](figures/screening.csv) for seven days at 10-second
+2. [Screen the orbits](results/screening.csv) for seven days at 10-second
    intervals. Test the top three again at 30° and 330° RAAN.
 3. Rank all cases and keep the top three. Include the best 450 km inclined
    orbit if it missed the top three. Run these finalists for 30 days at
@@ -77,14 +83,15 @@ Short passes can fall between samples. In a seven-day check of the 500 km
 inclined orbit, coverage rose from 86.55% at 10 seconds to 91.81% at
 2 seconds. Finer sampling could change the shortlist.
 
-For the 450 km reference, [1-second and 2-second samples](figures/sampling_check.csv)
+For the 450 km reference, [1-second and 2-second samples](results/sampling_check.csv)
 both gave a maximum gap of 325.47 hours over 30 days. Mean 24-hour coverage
 was 18.84% and 18.80%, respectively. Only this orbit was checked at 1 second.
 
 ## Run the study
 
-Follow the [setup instructions](../README.md#setup) and run the commands
-from the repository root. The saved results above are ready to view.
+You can browse the [CSV results](results/) and [maps and charts](figures/)
+without running the simulations. To reproduce them, follow the
+[setup instructions](../README.md#setup) and run the commands from the repository root.
 The comparison and angle study can each take several minutes.
 
 | Command | What it produces |
@@ -92,7 +99,7 @@ The comparison and angle study can each take several minutes.
 | `python -m FireSat.compare_finland_orbits` | Screening and final comparison CSVs |
 | `python -m FireSat.plot_results` | Ground track and coverage maps for the first row of the final comparison |
 | `python -m FireSat.starting_angle_study` | Independent 24-case comparison and chart |
-| `python -m FireSat.export_ground_track` | Local 75 MB file at `FireSat/figures/selected_orbit_ground_track.csv` |
+| `python -m FireSat.export_ground_track` | Local 75 MB file at `FireSat/results/selected_orbit_ground_track.csv` |
 | `python -m FireSat.contact_study` | Station contact times and charts using the local export |
 
 Run the export before the contact study and repeat it whenever the selected
@@ -135,6 +142,6 @@ Overlapping contacts count once. Each day spans 24 hours from the simulation
 start. These times describe geometric visibility. Actual data transfer also
 depends on station availability, scheduling, handovers and the radio link.
 
-[Contact statistics](figures/contact_statistics.csv) · [UTC contact windows](figures/station_contact_windows.csv) · [Daily totals](figures/daily_contact_time.csv)
+[Contact statistics](results/contact_statistics.csv) · [UTC contact windows](results/station_contact_windows.csv) · [Daily totals](results/daily_contact_time.csv)
 
 [Daily contact chart](figures/daily_contact_time.png) · [Contact durations](figures/contact_duration_distribution.png) · [Station comparison](figures/station_configuration_comparison.png)

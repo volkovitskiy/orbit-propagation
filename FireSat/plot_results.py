@@ -11,7 +11,7 @@ from shapely.geometry import LineString
 from shapely.ops import unary_union
 
 from FireSat.compare_finland_orbits import (
-    FINAL_DAYS, OUTPUT_DIR, START_TIME, FINAL_TIME_STEP,
+    FINAL_DAYS, FIGURES_DIR, RESULTS_DIR, START_TIME, FINAL_TIME_STEP,
     camera_swath_km, constants, distance_km, finland_points, greenwich_angle,
     ground_track_coordinates, pass_summary, propagate_rk45,
 )
@@ -19,7 +19,8 @@ from orbit import split_ground_track
 
 
 def main():
-    path = OUTPUT_DIR / "final_comparison.csv"
+    FIGURES_DIR.mkdir(exist_ok=True)
+    path = RESULTS_DIR / "final_comparison.csv"
     if not path.exists():
         raise FileNotFoundError("Run python -m FireSat.compare_finland_orbits first")
     with path.open(encoding="utf-8", newline="") as file:
@@ -77,7 +78,7 @@ def main():
     for latitude, longitude in split_ground_track(latitudes[first_day], longitudes[first_day]):
         axis.plot(longitude, latitude, color="tab:blue", linewidth=0.7, transform=projection)
     axis.set_title(f"First-day ground track and approximate {swath:.1f} km swath\n{title}")
-    figure.savefig(OUTPUT_DIR / "ground_track.png", dpi=150, bbox_inches="tight")
+    figure.savefig(FIGURES_DIR / "ground_track.png", dpi=150, bbox_inches="tight")
     plt.close(figure)
 
     figure, axis = plt.subplots(figsize=(6, 8), subplot_kw={"projection": projection})
@@ -89,9 +90,9 @@ def main():
                         edgecolors="black", linewidths=0.3, transform=projection)
     figure.colorbar(dots, ax=axis, label="Sampled passes in 30 days", shrink=0.7)
     axis.set_title(f"30-day visits to Finland grid points\n{title}")
-    figure.savefig(OUTPUT_DIR / "coverage_map.png", dpi=150, bbox_inches="tight")
+    figure.savefig(FIGURES_DIR / "coverage_map.png", dpi=150, bbox_inches="tight")
     plt.close(figure)
-    print(f"Saved both maps in {OUTPUT_DIR}")
+    print(f"Saved both maps in {FIGURES_DIR}")
 
 
 if __name__ == "__main__":

@@ -22,7 +22,9 @@ FOCAL_LENGTH_M = 0.075
 SCREEN_DAYS = 7
 FINAL_DAYS = 30
 WINDOW_HOURS = (24, 48)
-OUTPUT_DIR = Path(__file__).resolve().parent / "figures"
+STUDY_DIR = Path(__file__).resolve().parent
+RESULTS_DIR = STUDY_DIR / "results"
+FIGURES_DIR = STUDY_DIR / "figures"
 
 # The SSO inclinations are approximate and depend on altitude. LEO here means
 # an inclined orbit; polar and SSO cases are also physically LEO orbits.
@@ -165,7 +167,7 @@ def main():
     points = finland_points()
     if not points:
         raise ValueError("The Finland grid is empty")
-    OUTPUT_DIR.mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(exist_ok=True)
     baseline = [evaluate(case, SCREEN_DAYS, points) for case in baseline_orbits()]
     baseline.sort(key=rank)
 
@@ -177,7 +179,7 @@ def main():
             case["raan_deg"] = raan
             variations.append(evaluate(case, SCREEN_DAYS, points))
     screening = sorted(baseline + variations, key=rank)
-    save_table(OUTPUT_DIR / "screening.csv", screening)
+    save_table(RESULTS_DIR / "screening.csv", screening)
 
     # Keep the best 450 km inclined LEO in the final comparison too.
     selected = screening[:3]
@@ -189,9 +191,9 @@ def main():
         case = {key: row[key] for key in ("family", "altitude_km", "inclination_deg", "raan_deg")}
         finalists.append(evaluate(case, FINAL_DAYS, points, FINAL_TIME_STEP))
     finalists.sort(key=rank)
-    save_table(OUTPUT_DIR / "final_comparison.csv", finalists)
+    save_table(RESULTS_DIR / "final_comparison.csv", finalists)
     print(f"Best by the stated ranking: {finalists[0]}")
-    print(f"Saved results in {OUTPUT_DIR}")
+    print(f"Saved results in {RESULTS_DIR}")
 
 
 if __name__ == "__main__":
