@@ -10,9 +10,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import initial_conditions
-
-from orbit import propagate_kepl, period, time_steps, constants
+from orbit import initial_conditions, period, propagate_kepl, time_steps
 
 # Edit the output interval here; orbital elements are in initial_conditions.py.
 TIME_STEP = 60
@@ -25,7 +23,6 @@ print(f"Orbital period: {T:.2f} seconds ({T/3600:.2f} hours)")
 steps = [0] + time_steps(T, step=TIME_STEP)
 print(f"Number of time steps: {len(steps)}")
 
-# propagate_kepl orbit
 results = propagate_kepl(steps)
 
 # Display results for first few time steps

@@ -1,8 +1,7 @@
-from . import initial_conditions
 import numpy as np
 from scipy.integrate import solve_ivp
 
-from . import constants
+from . import constants, initial_conditions
 from .rk4_integrator import rk4_step
 from .anomalies import (
     initial_mean_anomaly,
@@ -26,12 +25,14 @@ def _initial_state(a, e, mu, initial_true_anomaly, inc, raan, argp):
 
 
 def _state_result(time, state):
+    position = state[:3].copy()
+    velocity = state[3:].copy()
     return {
         "time": time,
-        "r_eci": state[:3].copy(),
-        "v_eci": state[3:].copy(),
-        "distance": np.linalg.norm(state[:3]),
-        "speed": np.linalg.norm(state[3:]),
+        "r_eci": position,
+        "v_eci": velocity,
+        "distance": np.linalg.norm(position),
+        "speed": np.linalg.norm(velocity),
     }
 
 
@@ -55,17 +56,17 @@ def propagate_kepl(
     _validate_orbit(a, e, mu)
 
     # These values are the same for every time in this orbit.
-    M0 = initial_mean_anomaly(e, initial_true_anomaly)
-    n = mean_motion(a, mu)
+    starting_mean_anomaly = initial_mean_anomaly(e, initial_true_anomaly)
+    angular_rate = mean_motion(a, mu)
 
     results = []
     for time_value in time_values:
-        # Advance the anomalies, then calculate distance, speed, and ECI vectors.
-        M = M0 + n * time_value
+        # Only the mean anomaly M increases at a constant rate.
+        M = starting_mean_anomaly + angular_rate * time_value
         E = eccentric_anomaly(M, e)
         f = true_anomaly(E, e)
-        dist = distance(a, f, e)
-        vel = speed(dist, a, mu)
+        radius = distance(a, f, e)
+        orbital_speed = speed(radius, a, mu)
         r_eci, v_eci = PQW_to_ECI_transformation(
             f,
             a=a,
@@ -81,8 +82,8 @@ def propagate_kepl(
                 "mean_anomaly": M,
                 "eccentric_anomaly": E,
                 "true_anomaly": f,
-                "distance": dist,
-                "speed": vel,
+                "distance": radius,
+                "speed": orbital_speed,
                 "r_eci": r_eci,
                 "v_eci": v_eci,
             }
