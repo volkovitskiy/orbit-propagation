@@ -43,3 +43,29 @@ def eci_to_lat_lon(position, time, initial_earth_angle=0):
     latitude = np.degrees(np.arctan2(z, np.hypot(x, y)))
     longitude = np.degrees(np.arctan2(y, x))
     return latitude, longitude
+
+
+def ground_track_coordinates(results, initial_earth_angle=0):
+    """Return latitude and longitude arrays in degrees for propagation results."""
+    coordinates = [
+        eci_to_lat_lon(result["r_eci"], result["time"], initial_earth_angle)
+        for result in results
+    ]
+    latitudes, longitudes = np.array(coordinates, dtype=float).reshape(-1, 2).T
+    return latitudes, longitudes
+
+
+def split_ground_track(latitudes, longitudes):
+    """Return (latitude, longitude) segments split at jumps over 180 degrees.
+
+    The input coordinates must be matching one-dimensional arrays in degrees.
+    Empty tracks produce no segments.
+    """
+    latitudes = np.asarray(latitudes)
+    longitudes = np.asarray(longitudes)
+    if latitudes.ndim != 1 or longitudes.ndim != 1 or latitudes.shape != longitudes.shape:
+        raise ValueError("Latitudes and longitudes must be matching one-dimensional arrays")
+    if len(longitudes) == 0:
+        return []
+    jumps = np.flatnonzero(np.abs(np.diff(longitudes)) > 180) + 1
+    return list(zip(np.split(latitudes, jumps), np.split(longitudes, jumps)))

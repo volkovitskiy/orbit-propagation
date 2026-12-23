@@ -7,7 +7,15 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from orbit import constants, eci_to_lat_lon, greenwich_angle, period, propagate_kepl
+from orbit import (
+    constants,
+    eci_to_lat_lon,
+    greenwich_angle,
+    ground_track_coordinates,
+    period,
+    propagate_kepl,
+    split_ground_track,
+)
 
 
 @pytest.mark.parametrize(
@@ -44,14 +52,6 @@ def test_greenwich_angle_wraps_and_sets_ground_track_longitude():
         latitude, longitude = eci_to_lat_lon(position, 0, angle)
         assert latitude == pytest.approx(0, abs=1e-10)
         assert longitude == pytest.approx(0, abs=1e-10)
-
-
-def test_initial_earth_angle_changes_longitude():
-    latitude, longitude = eci_to_lat_lon(
-        [7_000_000, 0, 7_000_000], 0, initial_earth_angle=np.pi / 2
-    )
-    assert latitude == pytest.approx(45)
-    assert longitude == pytest.approx(-90)
 
 
 def test_earth_rotation_moves_fixed_inertial_position_west():
@@ -98,3 +98,45 @@ def test_inclined_orbit_latitude_range_and_longitude_wrapping():
         assert -180 <= longitude <= 180
     assert max(latitudes) == pytest.approx(40)
     assert min(latitudes) == pytest.approx(-40)
+
+
+def test_ground_track_coordinates_use_elapsed_time_and_initial_earth_angle():
+    quarter_day = np.pi / (2 * constants.earth_rotation_rate)
+    results = [
+        {"r_eci": [7_000_000, 0, 0], "time": 0},
+        {"r_eci": [7_000_000, 0, 7_000_000], "time": quarter_day},
+    ]
+    latitudes, longitudes = ground_track_coordinates(iter(results), np.pi / 2)
+    np.testing.assert_allclose(latitudes, [0, 45])
+    np.testing.assert_allclose(longitudes, [-90, -180])
+
+
+def test_empty_ground_track_has_no_coordinates_or_segments():
+    latitudes, longitudes = ground_track_coordinates([])
+    assert latitudes.shape == longitudes.shape == (0,)
+    assert split_ground_track(latitudes, longitudes) == []
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_split_ground_track_preserves_samples_and_breaks_both_date_line_directions(direction):
+    latitudes = np.arange(6)
+    longitudes = direction * np.array([170, 179, -179, -170, 175, 160])
+    segments = split_ground_track(latitudes, longitudes)
+    assert [len(lat) for lat, lon in segments] == [2, 2, 2]
+    np.testing.assert_array_equal(np.concatenate([lat for lat, lon in segments]), latitudes)
+    np.testing.assert_array_equal(np.concatenate([lon for lat, lon in segments]), longitudes)
+    assert all(np.all(np.abs(np.diff(lon)) <= 180) for lat, lon in segments)
+
+
+def test_split_ground_track_keeps_exactly_180_degree_steps_and_single_points():
+    for latitudes, longitudes in [([1], [20]), ([1, 2, 3], [-180, 0, 180])]:
+        segments = split_ground_track(latitudes, longitudes)
+        assert len(segments) == 1
+        np.testing.assert_array_equal(segments[0][0], latitudes)
+        np.testing.assert_array_equal(segments[0][1], longitudes)
+
+
+@pytest.mark.parametrize("latitudes, longitudes", [([0], []), ([[0]], [[0]])])
+def test_split_ground_track_rejects_mismatched_or_non_vector_coordinates(latitudes, longitudes):
+    with pytest.raises(ValueError, match="matching one-dimensional"):
+        split_ground_track(latitudes, longitudes)

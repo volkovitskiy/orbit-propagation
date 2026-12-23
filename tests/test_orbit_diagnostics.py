@@ -36,7 +36,7 @@ def test_recovered_elements_match_initial_orbit_at_different_phases(inc):
     raan, argp = 5.4, 4.3
     T = period(a, mu)
     results = propagate_kepl(
-        [0, T / 4, T / 2, T, 2.3 * T],
+        [-T / 4, 0, T / 4, T / 2, T, 2.3 * T],
         a_value=a,
         e_value=e,
         mu_value=mu,

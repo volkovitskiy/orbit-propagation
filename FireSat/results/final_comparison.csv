@@ -1,0 +1,5 @@
+family,altitude_km,inclination_deg,raan_deg,swath_km,days,sample_step_s,points,coverage_pct,unobserved_points,longest_gap_h,longest_observed_gap_h,zero_24h,windows_24h,mean_coverage_24h_pct,zero_48h,windows_48h,mean_coverage_48h_pct
+LEO,450,75,30,86.04,30,2,171,100.0,0,325.47,325.47,0,697,18.8,0,673,35.61
+LEO,500,75,330,95.61,30,2,171,100.0,0,452.14,452.14,0,697,20.72,0,673,37.52
+SSO,550,97.59,330,105.17,30,2,171,100.0,0,345.48,345.48,70,697,18.91,22,673,30.64
+SSO,550,97.59,0,105.17,30,2,171,100.0,0,350.62,350.62,70,697,17.88,22,673,28.32

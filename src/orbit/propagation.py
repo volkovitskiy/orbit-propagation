@@ -13,6 +13,28 @@ from .anomalies import (
 from .orbit import distance, speed, PQW_to_ECI_transformation, two_body_ode
 
 
+def _validate_orbit(a, e, mu):
+    if a <= 0 or not (0 <= e < 1) or mu <= 0:
+        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+
+
+def _initial_state(a, e, mu, initial_true_anomaly, inc, raan, argp):
+    r, v = PQW_to_ECI_transformation(
+        initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp
+    )
+    return np.concatenate((r, v))
+
+
+def _state_result(time, state):
+    return {
+        "time": time,
+        "r_eci": state[:3].copy(),
+        "v_eci": state[3:].copy(),
+        "distance": np.linalg.norm(state[:3]),
+        "speed": np.linalg.norm(state[3:]),
+    }
+
+
 def propagate_kepl(
     time_values,
     a_value=initial_conditions.a,
@@ -30,8 +52,7 @@ def propagate_kepl(
     """
     # Short names match the symbols used in the orbital equations.
     a, e, mu = a_value, e_value, mu_value
-    if a <= 0 or not (0 <= e < 1) or mu <= 0:
-        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+    _validate_orbit(a, e, mu)
 
     # These values are the same for every time in this orbit.
     M0 = initial_mean_anomaly(e, initial_true_anomaly)
@@ -82,6 +103,8 @@ def propagate_rk45(
     include_j2=False,
     rtol=1e-10,
     atol=1e-8,
+    *,
+    return_states=False,
 ):
     """Propagate in ECI with SciPy's adaptive RK45 solver.
 
@@ -90,10 +113,10 @@ def propagate_rk45(
     Set include_j2=True to include Earth's J2 perturbation.
     Positions are meters and velocities are m/s.
     rtol and atol are positive scalar error tolerances for SciPy.
+    Set return_states=True to return an array of position and velocity states.
     """
     a, e, mu = a_value, e_value, mu_value
-    if a <= 0 or not (0 <= e < 1) or mu <= 0:
-        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+    _validate_orbit(a, e, mu)
     if np.isnan(max_step) or max_step <= 0:
         raise ValueError("max_step must be positive")
     for name, value in [("rtol", rtol), ("atol", atol)]:
@@ -106,17 +129,14 @@ def propagate_rk45(
     if times.ndim != 1:
         raise ValueError("Times must be a one-dimensional list")
     if len(times) == 0:
-        return []
+        return np.empty((0, 6)) if return_states else []
     for index, time in enumerate(times):
         if not np.isfinite(time) or time < 0:
             raise ValueError("Times must be finite and nonnegative")
         if index > 0 and time <= times[index - 1]:
             raise ValueError("Times must be strictly increasing")
 
-    r, v = PQW_to_ECI_transformation(
-        initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp
-    )
-    state = np.concatenate((r, v))
+    state = _initial_state(a, e, mu, initial_true_anomaly, inc, raan, argp)
 
     def derivatives(t, state):
         return two_body_ode(t, state, mu=mu, include_j2=include_j2)
@@ -140,18 +160,9 @@ def propagate_rk45(
         # SciPy stores one state per column; transpose to loop over states.
         states = solution.y.T
 
-    results = []
-    for t, state in zip(times, states):
-        results.append(
-            {
-                "time": t,
-                "r_eci": state[:3].copy(),
-                "v_eci": state[3:].copy(),
-                "distance": np.linalg.norm(state[:3]),
-                "speed": np.linalg.norm(state[3:]),
-            }
-        )
-    return results
+    if return_states:
+        return np.asarray(states)
+    return [_state_result(t, state) for t, state in zip(times, states)]
 
 
 def propagate_rk4(
@@ -172,13 +183,9 @@ def propagate_rk4(
     J2 perturbation. Positions are meters, velocities m/s.
     """
     a, e, mu = a_value, e_value, mu_value
-    if a <= 0 or not (0 <= e < 1) or mu <= 0:
-        raise ValueError("Expected a > 0, 0 <= e < 1, and mu > 0")
+    _validate_orbit(a, e, mu)
 
-    r, v = PQW_to_ECI_transformation(
-        initial_true_anomaly, a=a, e=e, mu=mu, inc=inc, raan=raan, argp=argp
-    )
-    state = np.concatenate((r, v))
+    state = _initial_state(a, e, mu, initial_true_anomaly, inc, raan, argp)
 
     def derivatives(t, state):
         return two_body_ode(t, state, mu=mu, include_j2=include_j2)
@@ -191,13 +198,5 @@ def propagate_rk4(
         dt = next_time - t
         state = rk4_step(derivatives, t, state, dt)
         t = next_time
-        results.append(
-            {
-                "time": t,
-                "r_eci": state[:3].copy(),
-                "v_eci": state[3:].copy(),
-                "distance": np.linalg.norm(state[:3]),
-                "speed": np.linalg.norm(state[3:]),
-            }
-        )
+        results.append(_state_result(t, state))
     return results
