@@ -1,6 +1,8 @@
-from . import initial_conditions
+"""Angles describing motion along an elliptical orbit. All angles use radians."""
+
 import numpy as np
-from . import constants
+
+from . import constants, initial_conditions
 
 
 def initial_eccentric_anomaly(initial_true_anomaly, e=initial_conditions.e):
@@ -19,6 +21,7 @@ def initial_mean_anomaly(
 
 
 def mean_motion(a, mu=constants.mu):
+    """Return the rate at which mean anomaly increases, in radians per second."""
     return np.sqrt(mu / (a**3))
 
 
@@ -34,19 +37,26 @@ def mean_anomaly(
 
 
 def eccentric_anomaly(mean_anomaly_value, e=initial_conditions.e):
-    mean_anomaly_value = mean_anomaly_value % (2 * np.pi)
-    E = mean_anomaly_value if e < 0.8 else np.pi
+    """Solve Kepler's equation M = E - e sin(E) using Newton's method."""
+    # Whole revolutions do not change the satellite's position.
+    M = mean_anomaly_value % (2 * np.pi)
+    E = M
+    if e >= 0.8:
+        # Starting at pi avoids a small initial slope near periapsis.
+        E = np.pi
+
     for _ in range(100):
-        f = E - e * np.sin(E) - mean_anomaly_value
-        fp = 1 - e * np.cos(E)
-        Ei = E - f / fp
-        if abs(Ei - E) < 1e-12:
-            return Ei
-        E = Ei
+        residual = E - e * np.sin(E) - M
+        slope = 1 - e * np.cos(E)
+        next_E = E - residual / slope
+        if abs(next_E - E) < 1e-12:
+            return next_E
+        E = next_E
     raise RuntimeError("Kepler solver did not converge")
 
 
 def true_anomaly(eccentric_anomaly_value, e=initial_conditions.e):
+    """Return the satellite's angle from periapsis, measured at Earth's center."""
     f = 2 * np.arctan2(
         np.sqrt(1 + e) * np.sin(eccentric_anomaly_value / 2),
         np.sqrt(1 - e) * np.cos(eccentric_anomaly_value / 2),

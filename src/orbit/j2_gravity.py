@@ -1,6 +1,8 @@
-from . import initial_conditions
 import numpy as np
+
+from . import initial_conditions
 from . import constants as c
+from .anomalies import mean_motion
 
 
 def j2_acceleration(position, mu=c.mu, j2=c.J2, earth_radius=c.earth_radius):
@@ -23,6 +25,13 @@ def j2_acceleration(position, mu=c.mu, j2=c.J2, earth_radius=c.earth_radius):
     )
 
 
+def _drift_factor(a, e, mu, j2, earth_radius):
+    """Common part of both average J2 drift rates, in radians per second."""
+    p = a * (1 - e**2)  # Semi-latus rectum in meters
+    n = mean_motion(a, mu)
+    return 1.5 * n * j2 * (earth_radius / p) ** 2
+
+
 def raan_dot(
     a=initial_conditions.a,
     e=initial_conditions.e,
@@ -31,11 +40,9 @@ def raan_dot(
     j2=c.J2,
     earth_radius=c.earth_radius,
 ):
-    return -(
-        (3 / 2)
-        * (np.sqrt(mu) * j2 * earth_radius**2)
-        / ((1 - e**2) ** 2 * a ** (7 / 2))
-    ) * np.cos(inc)
+    """Return the average drift of the ascending node in radians per second."""
+    factor = _drift_factor(a, e, mu, j2, earth_radius)
+    return -factor * np.cos(inc)
 
 
 def argp_dot(
@@ -46,8 +53,6 @@ def argp_dot(
     j2=c.J2,
     earth_radius=c.earth_radius,
 ):
-    return -(
-        (3 / 2)
-        * (np.sqrt(mu) * j2 * earth_radius**2)
-        / ((1 - e**2) ** 2 * a ** (7 / 2))
-    ) * (5 / 2 * (np.sin(inc) ** 2) - 2)
+    """Return the average drift of the argument of periapsis in radians per second."""
+    factor = _drift_factor(a, e, mu, j2, earth_radius)
+    return factor * (2 - 2.5 * np.sin(inc) ** 2)

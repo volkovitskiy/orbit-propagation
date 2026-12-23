@@ -47,12 +47,15 @@ def eci_to_lat_lon(position, time, initial_earth_angle=0):
 
 def ground_track_coordinates(results, initial_earth_angle=0):
     """Return latitude and longitude arrays in degrees for propagation results."""
-    coordinates = [
-        eci_to_lat_lon(result["r_eci"], result["time"], initial_earth_angle)
-        for result in results
-    ]
-    latitudes, longitudes = np.array(coordinates, dtype=float).reshape(-1, 2).T
-    return latitudes, longitudes
+    latitudes = []
+    longitudes = []
+    for result in results:
+        latitude, longitude = eci_to_lat_lon(
+            result["r_eci"], result["time"], initial_earth_angle
+        )
+        latitudes.append(latitude)
+        longitudes.append(longitude)
+    return np.array(latitudes), np.array(longitudes)
 
 
 def split_ground_track(latitudes, longitudes):
